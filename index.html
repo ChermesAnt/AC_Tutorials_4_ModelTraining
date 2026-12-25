@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="Antonio Criminisi">
+<meta name="description" content="An interactive introduction to how AI models are trained: loss, gradient descent, backpropagation, pretraining, fine-tuning, reinforcement learning and overfitting.">
 <title>4. Model Training and Fine-Tuning | AC Tutorials</title>
 <script>
   (() => {
@@ -72,7 +73,7 @@ html[data-theme="light"] {
   --cp-bg-light: color-mix(in srgb, var(--cp-bg-cool) 45%, var(--cp-surface));
 }
 * { box-sizing: border-box; }
-html { --cp-title-ink: CanvasText; }
+html { accent-color: var(--cp-accent); --cp-title-ink: CanvasText; }
 body {
   margin: 0; background: var(--cp-bg); color: var(--cp-text);
   font: 17px/1.55 "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -82,113 +83,314 @@ html[data-theme="light"] body {
   background-attachment: fixed;
 }
 html[data-theme="dark"] body { --cp-text-muted: var(--cp-text-soft); }
-main, header { padding-inline: clamp(28px, 3.5vw, 72px); }
-h1, p { margin: 0; }
+main, header, footer { padding-inline: clamp(28px, 3.5vw, 72px); }
+h1, h3, p, figure, pre, ul, ol { margin: 0; }
+h1, h3 { line-height: 1.15; }
+h3 { font-size: 19px; font-weight: 650; letter-spacing: -.015em; text-wrap: balance; }
+p { text-wrap: pretty; }
+button, summary, input[type="range"] { cursor: pointer; -webkit-tap-highlight-color: var(--cp-accent-soft); }
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: inherit; font-weight: 600; font-size: 15px; color: inherit;
+  padding: 8px 12px; min-height: 40px; border-radius: .625rem;
+  background: var(--cp-surface); border: 1px solid var(--cp-border);
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+button:enabled:hover { color: var(--cp-accent); border-color: var(--cp-accent); }
+button.primary, button[aria-pressed="true"] {
+  background: var(--cp-accent); color: var(--cp-accent-fg); border-color: var(--cp-accent);
+}
+button.primary:enabled:hover, button[aria-pressed="true"]:enabled:hover {
+  background: var(--cp-accent-hover); color: var(--cp-accent-fg);
+}
+button:disabled { opacity: .52; cursor: default; }
+.plain { background: none; border: none; padding-inline: 4px; }
+:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 4px; }
+[hidden] { display: none !important; }
+svg { display: block; width: 100%; }
+.row, .spread, .mast, .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.spread, .mast { justify-content: space-between; }
 .mast { padding: 20px 0; border-bottom: 1px solid var(--cp-border); }
-.brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 650; letter-spacing: -.03em; }
+.brand { font-size: 19px; font-weight: 650; letter-spacing: -.03em; gap: 10px; }
 .brand svg { width: 42px; color: var(--cp-accent); }
 .cover { display: grid; grid-template-columns: 1fr 1.1fr; gap: 40px; align-items: center; padding: 24px 0 28px; }
 .intro { container-type: inline-size; }
 h1 { color: var(--cp-title-ink); font-size: clamp(22px, 8.8cqi, 88px); font-weight: 650; line-height: 1.02; letter-spacing: -.04em; }
 h1 span { color: var(--cp-accent); display: block; }
-.byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 12px; }
+.intro p { margin-top: 20px; color: var(--cp-text-muted); max-width: 52ch; font-size: clamp(18px, 1.2vw, 22px); }
+.intro .byline { margin: 12px 0 0; font-size: 1em; color: var(--cp-text); align-items: baseline; gap: 0 12px; }
+.intro .view-hint { margin-top: 20px; font-size: 14px; color: var(--cp-text-soft); }
 .author { display: inline-grid; }
-.subtle { font-size: 15px; color: var(--cp-text-muted); }
-.view-hint { margin-top: 20px; font-size: 14px; color: var(--cp-text-soft); text-wrap: pretty; }
+.subtle, .note, figcaption { font-size: 15px; color: var(--cp-text-muted); }
+.scene { margin: auto; width: 100%; max-width: 820px; text-align: center; }
+.scene svg { overflow: visible; stroke: var(--cp-text); stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.scene text { font: 600 17px "Segoe UI", Aptos, Calibri, sans-serif; fill: var(--cp-text); stroke: none; text-anchor: middle; }
+.scene .road { stroke: var(--cp-border-strong); stroke-dasharray: 4 6; stroke-width: 2; }
+.scene .wash { fill: var(--cp-highlight); stroke: none; }
+.scene .ink { stroke: var(--cp-accent); }
+.scene .trace { stroke-width: 3.5; stroke-dasharray: 1; animation: draw .8s ease-out both; }
+.scene figcaption { display: grid; justify-items: center; gap: 12px; margin-top: 8px; }
+.scene figcaption p { min-height: 3.1em; max-width: 60ch; }
+.choice { display: inline-flex; padding: 3px; background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 13px; gap: 4px; }
+.choice button { min-width: 0; font-size: 16px; line-height: 1.25; border: 0; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes arrive { from { opacity: .25; transform: translateY(-5px); } }
+details { border-top: 1px solid var(--cp-border); scroll-margin-top: 12px; }
+details:last-of-type { border-bottom: 1px solid var(--cp-border); }
+summary {
+  display: grid; grid-template-columns: 48px 1fr auto 24px; align-items: center; gap: 12px;
+  list-style: none; min-height: 48px; padding: 6px 4px;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font: 300 28px/1 "Segoe UI", sans-serif; color: var(--cp-text-muted); text-align: center; }
+details[open] summary::after { content: "\2212"; }
+summary:hover .topic, details[open] .topic, summary:hover::after { color: var(--cp-accent); }
+.index { font-family: Consolas, "Courier New", Courier, monospace; }
+.index { color: var(--cp-accent); font-size: 16px; }
+.topic { font-size: clamp(20px, 2.2vw, 25px); line-height: 1.25; letter-spacing: -.025em; font-weight: 620; }
+summary .subtle { margin-right: 16px; }
+.lesson { margin: 4px 0 36px; }
+.lesson, .prose, .lab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; }
+.lesson > *, .prose > *, .lab > * { min-width: 0; overflow-wrap: anywhere; }
+.prose > p:first-child { padding: 14px 18px; border-left: 4px solid var(--cp-accent); background: var(--cp-accent-soft); border-radius: 0 10px 10px 0; font-size: 1.06em; }
+.prose:only-child { max-width: 92ch; }
+.prose ul, .prose ol { display: grid; gap: 8px; padding-left: 1.3em; }
+.prose li::marker { color: var(--cp-accent); }
+a { color: var(--cp-link); text-underline-offset: 3px; }
+.cite { color: var(--cp-text-muted); font-size: .9em; text-decoration: underline dotted var(--cp-border-strong); }
+a:hover, a:focus-visible { color: var(--cp-accent); text-decoration-color: currentColor; }
+.prose ol.refs { gap: 6px; padding-left: 2.2em; font-size: 15px; line-height: 1.45; }
+.refs li { padding: 4px 10px; margin-left: -10px; border-radius: 8px; scroll-margin-top: 24px; }
+.refs li:target { background: var(--cp-highlight); }
+.refs .note { display: block; font-size: 14px; }
+footer { display: flex; justify-content: flex-end; padding-block: 24px 36px; }
+footer a { color: inherit; }
+.lab {
+  gap: 12px; padding: clamp(14px, 2.4vw, 26px); background: var(--cp-surface);
+  border: 1px solid var(--cp-border); border-radius: 16px; line-height: 1.45;
+  font-variant-numeric: tabular-nums; container-type: inline-size;
+}
+.lab .plain, .accent, .lab label strong { color: var(--cp-accent); }
+.lab label { font-size: 16px; }
+.lab input[type="range"] { display: block; width: 100%; min-width: 0; margin: 4px 0 0; height: 28px; }
+.lab output { display: block; background: var(--cp-accent-soft); border-left: 3px solid var(--cp-accent); padding: 10px 14px; }
+.lab .note, .lab figcaption { line-height: 1.4; }
+.note strong { color: var(--cp-text); }
+.plot { max-width: 540px; margin: 0 auto; fill: var(--cp-text); font: 15px "Segoe UI", Aptos, Calibri, sans-serif; }
+.grid { stroke: var(--cp-border); fill: none; }
+.guide { stroke: var(--cp-text-muted); stroke-dasharray: 4 4; fill: none; }
+.curve { stroke: var(--cp-accent); stroke-width: 2.6; fill: none; stroke-linecap: round; }
+.spot { fill: var(--cp-accent); stroke: var(--cp-surface); stroke-width: 1.5; }
+.label { fill: var(--cp-accent); font-weight: 650; }
+.tick { fill: var(--cp-text-muted); font-size: 14px; }
+.math { line-height: 1.45; text-align: center; }
+/* The same maths typefaces as Tutorials 1 and 2: Cambria Math for upright symbols, Cambria for italic variables. */
+math { font-family: "Cambria Math", Cambria, "Times New Roman", serif; font-size: 1.1em; }
+.math, sub, sup { font-family: "Cambria Math", Cambria, "Times New Roman", serif; font-variant-numeric: lining-nums tabular-nums; }
+i { font-family: Cambria, "Cambria Math", "Times New Roman", serif; font-size: 1.1em; }
+:is(.math, sub, sup) i { font-size: 1em; }
+sub, sup { font-size: .72em; line-height: 0; position: relative; vertical-align: baseline; }
+sub { top: .24em; }
+sup { top: -.5em; }
+.formula { display: flex; justify-content: center; overflow-x: auto; padding: 4px 0; }
+math[display="block"] { font-size: inherit; }
+.nowrap { white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; }
+th, td { padding: 8px; text-align: left; border-bottom: 1px solid var(--cp-border); }
+thead th { font-size: 14px; color: var(--cp-text-muted); font-weight: 600; }
+#answers { display: grid; gap: 8px; }
+#answers button { text-align: left; justify-content: start; }
+#answers [aria-pressed="true"] { opacity: 1; }
+@media (min-width: 1200px) {
+  .lesson { align-items: start; font-size: clamp(17px, 1vw, 21px); }
+  .lesson:has(> .lab) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: clamp(32px, 3vw, 72px); }
+  .lesson > .lab { position: sticky; top: 24px; max-height: calc(100dvh - 48px); overflow-y: auto; scrollbar-width: thin; }
+}
 @media (max-width: 900px) {
-  main, header { padding-inline: 24px; }
+  main, header, footer { padding-inline: 24px; }
   .cover { gap: 20px; padding-block: 20px 24px; }
+  summary { grid-template-columns: 40px 1fr 24px; gap: 3px 8px; }
+  summary .subtle { grid-column: 2; margin: 0; }
+  summary::after { grid-column: 3; grid-row: 1 / 3; }
+  .index { grid-row: 1 / 3; }
+  .lesson { margin-top: 12px; }
 }
 @media (max-width: 720px) {
-  main, header { padding-inline: 20px; }
+  main, header, footer { padding-inline: 20px; }
   .mast { padding-block: 12px; }
   .brand { font-size: 17px; gap: 6px; }
   .brand svg { width: 32px; }
   .cover { grid-template-columns: minmax(0, 1fr); padding-block: 16px 20px; gap: 16px; }
+  .intro p { margin-top: 16px; font-size: 17px; }
+  .scene { max-width: 480px; }
+  .lab { padding: 16px 12px; }
+  .lesson { font-size: 16px; gap: 16px; }
+  summary { grid-template-columns: 28px minmax(0, 1fr) 20px; padding-inline: 0; }
+  summary .subtle { font-size: 14px; }
+}
+@media (max-width: 900px) and (min-width: 721px), (max-width: 520px) {
+  .scene button { padding: 8px 6px; font-size: 14px; }
+  .scene text { font-size: 20px; }
+  .scene figcaption p { min-height: 4.65em; }
 }
 @media (max-width: 410px) {
-  main, header { padding-inline: 14px; }
-}
-main { padding-bottom: 32px; }
-h3, figure, ol, ul { margin: 0; }
-h3 { font-size: 19px; line-height: 1.3; }
-a { color: var(--cp-link); text-underline-offset: 3px; }
-dfn { font-weight: 650; font-style: normal; }
-.intro .lead { margin-top: 20px; max-width: 52ch; font-size: clamp(18px,1.2vw,22px); color: var(--cp-text-muted); }
-.scene { text-align: center; max-width: 650px; width: 100%; margin: auto; }
-.scene .row { justify-content: center; margin: 8px 0; }
-details { border-top: 1px solid var(--cp-border); scroll-margin-top: 12px; }
-details:last-of-type { border-bottom: 1px solid var(--cp-border); }
-summary { display: grid; grid-template-columns: 48px 1fr auto 24px; align-items: center; gap: 12px; list-style: none; min-height: 48px; padding: 6px 4px; cursor: pointer; }
-summary::-webkit-details-marker { display: none; }
-summary::after { content: "+"; font-size: 28px; line-height: 1; color: var(--cp-text-muted); text-align: center; }
-details[open] summary::after { content: "−"; }
-summary:hover .topic, details[open] .topic, .index, .accent, label strong { color: var(--cp-accent); }
-.index { font: 16px Consolas, "Courier New", Courier, monospace; }
-.topic { font-size: clamp(20px,2.2vw,25px); line-height: 1.25; letter-spacing: -.025em; font-weight: 620; }
-.lesson, .prose, .lab { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; align-content: start; }
-.lesson { margin: 6px 0 32px; align-items: start; }
-.lesson > *, .lab > * { min-width: 0; overflow-wrap: anywhere; }
-.prose > p:first-child { padding: 14px 18px; border-left: 4px solid var(--cp-accent); background: var(--cp-accent-soft); border-radius: 0 10px 10px 0; font-size: 1.06em; }
-.lab { gap: 12px; padding: clamp(14px,2vw,24px); background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 16px; line-height: 1.45; }
-.lab, .scene { font-variant-numeric: tabular-nums; }
-.note, figcaption, .refs { color: var(--cp-text-muted); font-size: 15px; }
-.math, .eq { font: 1em/1.55 "Cambria Math", Cambria, Georgia, serif; }
-.eq { text-align: center; }
-.eq > span, .math { white-space: nowrap; }
-sub, sup { font-size: .75em; line-height: 0; }
-.cite { color: var(--cp-text-muted); font-size: .9em; text-decoration: underline dotted var(--cp-border-strong); }
-.row, .spread { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.spread { justify-content: space-between; }
-button { cursor: pointer; font: 600 15px/1.3 "Segoe UI", Aptos, Calibri, sans-serif; color: inherit; background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 10px; min-height: 40px; padding: 8px 12px; }
-button:hover { border-color: var(--cp-accent); }
-button.primary, button[aria-pressed="true"] { background: var(--cp-accent); border-color: var(--cp-accent); color: var(--cp-accent-fg); }
-button:disabled { opacity: .55; cursor: default; }
-:focus-visible { outline: 3px solid var(--cp-link); outline-offset: 3px; }
-input[type="range"] { display: block; width: 100%; margin: 4px 0 0; height: 26px; accent-color: var(--cp-accent); cursor: pointer; }
-output { display: block; padding: 10px 12px; border-radius: 10px; background: var(--cp-accent-soft); }
-.scene output { padding: 0; background: none; }
-.plot { display: block; width: 100%; max-width: 490px; margin: auto; overflow: visible; }
-.plot text { fill: var(--cp-text); font: 14px "Segoe UI", Aptos, sans-serif; text-anchor: middle; }
-.plot .hot { fill: var(--cp-accent); font-weight: 650; }
-.axis, .curve, .dash, .line { fill: none; stroke: var(--cp-border-strong); stroke-width: 1.3; }
-.curve, .line { stroke: var(--cp-accent); stroke-width: 2.5; stroke-linecap: round; }
-#walkLine { stroke-linecap: butt; }
-.dash { stroke-dasharray: 5 4; }
-.dot { fill: var(--cp-accent); stroke: var(--cp-surface); stroke-width: 2; }
-.motion { transition: transform .38s ease; }
-.track { background: var(--cp-surface-soft); border-radius: 6px; height: 12px; overflow: hidden; }
-.fill { width: 100%; height: 100%; background: var(--cp-accent); transform-origin: left; transition: transform .35s ease; }
-.bars { display: grid; gap: 12px; }
-.bars .spread { font-size: 15px; margin-bottom: 4px; }
-.flow { display: flex; gap: 6px; align-items: center; justify-content: center; }
-.flow > span { flex: 1; background: var(--cp-bg-elevated); text-align: center; border-radius: 10px; padding: 12px 2px; font-size: 15px; transition: background-color .25s, color .25s; }
-.flow b { display: block; font-size: 18px; }
-.flow .current { color: var(--cp-accent); background: var(--cp-highlight); }
-.flow.reverse > i { transform: rotate(180deg); }
-.flow i { font-style: normal; transition: transform .3s; }
-.refs, .prose ul { display: grid; gap: 12px; padding-left: 24px; }
-.refs { max-width: 94ch; margin-block: 16px 28px; }
-.refs li:target { background: var(--cp-highlight); }
-.refs li::marker, .prose li::marker { color: var(--cp-accent); }
-footer { text-align: right; padding-top: 20px; }
-@media (min-width: 1000px) {
-  .lesson { grid-template-columns: 1fr 1.05fr; gap: clamp(24px,3vw,60px); }
-  .lab { position: sticky; top: 12px; }
-}
-@media (max-width: 999px) {
-  summary { grid-template-columns: 32px 1fr 20px; gap: 6px; padding-block: 12px; }
-  summary .subtle { display: none; }
-}
-@media (max-width: 480px) {
-  .lab { margin-inline: -6px; padding: 14px 10px; }
-  button { padding-inline: 9px; font-size: 14px; }
-  .flow { gap: 3px; }
-  .flow > span { font-size: 13px; }
+  main, header, footer { padding-inline: 14px; }
+  .lab { margin-inline: -6px; padding: 12px 10px; }
+  .choice { flex-wrap: wrap; justify-content: center; gap: 2px; }
+  .scene button { font-size: 13px; }
+  button { padding: 7px 8px; font-size: 14px; }
   .prose > p:first-child { padding: 10px 12px; }
 }
+/* Tutorial 4. Rose is what the model predicts, dark is what happened, blue is a second measurement. */
+.scene .rose { fill: var(--cp-accent); }
+.scene .big { font-size: 23px; font-weight: 650; }
+.scene .start { text-anchor: start; }
+.scene .end { text-anchor: end; }
+.scene .halo { paint-order: stroke; stroke: var(--cp-bg); stroke-width: 6px; }
+.scene .walked { stroke-width: 3.5; }
+.scene .arrived { fill: var(--cp-text); stroke: none; }
+.scene .guessed { fill: var(--cp-accent); stroke: none; }
+.scene .earlier { fill: var(--cp-accent); stroke: none; opacity: .35; }
+.scene .due { stroke: var(--cp-text-muted); stroke-dasharray: 4 4; }
+.hint { margin-top: -6px; font-size: 15px; color: var(--cp-text-muted); }
+button { display: inline-block; }
+.live { max-width: none; margin: 0; overflow: visible; user-select: none; -webkit-user-select: none; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 20px; align-items: start; }
+.pair > * { min-width: 0; }
+.play { min-width: 4.8em; }
+.try { font-size: 15px; color: var(--cp-text-muted); }
+.v { font-family: Cambria, "Cambria Math", "Times New Roman", serif; font-style: italic; font-size: 1.1em; }
+.halo { paint-order: stroke; stroke: var(--cp-surface); stroke-width: 4px; stroke-linejoin: round; }
+.strong { font-weight: 650; }
+.data { fill: var(--cp-text); }
+.wash { fill: var(--cp-highlight); }
+.curve.second { stroke: var(--cp-link); }
+.spot.second { fill: var(--cp-link); }
+.label.second { fill: var(--cp-link); }
+.faint { opacity: .4; }
+.dotted { stroke-dasharray: 1 6; stroke-width: 2.2; }
+.dashed { stroke-dasharray: 5 5; }
+.key { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; font-size: 14px; color: var(--cp-text-muted); }
+.key span::before { content: ""; display: inline-block; width: 14px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 3px solid var(--cp-accent); }
+.key .dots::before { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--cp-text); }
+.key .bars::before { width: 8px; height: 14px; border: 0; background: var(--cp-highlight); }
+.sideways { cursor: ew-resize; touch-action: pan-y; }
+.upright { cursor: ns-resize; }
+.anywhere { cursor: grab; }
+.dragging { cursor: grabbing; }
+.grip { fill: transparent; touch-action: none; }
+th, td { overflow-wrap: break-word; }
+#answers button { display: flex; }
+#answers .right { opacity: 1; }
+#answers .right::after { content: "✓"; content: "✓" / "right answer"; margin-left: auto; }
+#answers .wrong::after { content: "✕"; content: "✕" / "wrong answer"; margin-left: auto; }
+/* Four steps of training */
+.cycle { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; padding: 0 !important; list-style: none; }
+.cycle li { position: relative; padding: 7px 2px; border: 1px solid var(--cp-border); border-radius: 10px; text-align: center; font-size: 14px; line-height: 1.3; color: var(--cp-text-muted); }
+.cycle li + li::before { content: "\2192"; position: absolute; right: 100%; top: 50%; width: 20px; margin-top: -.65em; color: var(--cp-border-strong); }
+.cycle strong { display: block; font-size: 18px; color: var(--cp-text); white-space: nowrap; }
+.cycle .now { border-color: var(--cp-accent); background: var(--cp-accent-soft); color: var(--cp-accent); }
+.cycle .now strong { color: var(--cp-accent); }
+.column { fill: var(--cp-accent-soft); }
+.miss { stroke: var(--cp-accent); stroke-width: 7; opacity: .22; }
+.squares { fill: var(--cp-highlight); stroke: var(--cp-accent); stroke-width: 1; }
+.error { stroke: var(--cp-accent); stroke-width: 3; }
+.pill { fill: var(--cp-accent); }
+.on-pill { fill: var(--cp-accent-fg); font-weight: 650; }
+.lab output { min-height: calc(2.9em + 20px); }
+.blue { color: var(--cp-link); }
+.chevron { stroke: var(--cp-accent-fg); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ball { fill: var(--cp-accent); stroke: var(--cp-surface); stroke-width: 1.5; }
+.ball.other { fill: var(--cp-link); }
+.ball.lost { fill: var(--cp-text-muted); }
+/* Hillside */
+#hill { overflow: hidden; }
+.print { fill: var(--cp-accent); opacity: .4; }
+.ground { fill: var(--cp-accent-soft); }
+.slope { stroke: var(--cp-text); stroke-width: 2.4; stroke-linecap: round; }
+.move { stroke: var(--cp-text); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ghost { fill: var(--cp-surface); stroke: var(--cp-accent); stroke-width: 2; stroke-dasharray: 3 3; }
+.hop { stroke: var(--cp-accent); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; opacity: .75; }
+.mist { stop-color: var(--cp-surface); }
+/* Forward and backward passes */
+.box { fill: var(--cp-surface); stroke: var(--cp-border-strong); stroke-width: 1.3; }
+.box.learned { stroke: var(--cp-accent); stroke-width: 2; }
+.box.waiting { stroke: var(--cp-border); stroke-dasharray: 4 4; }
+.forth { stroke: var(--cp-text); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.back { stroke: var(--cp-accent); stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fresh { animation: arrive .35s ease-out; }
+.contour { stroke: var(--cp-accent); stroke-width: 1; opacity: .45; fill: none; }
+.floor { stroke: var(--cp-text); stroke-width: 2.2; }
+.later { opacity: .25; }
+.rate { font-size: 13px; font-weight: 600; fill: var(--cp-accent); }
+.small { font-size: 12.5px; }
+.frame { fill: none; stroke: var(--cp-border); }
+.shade { stop-color: var(--cp-accent); }
+.next-action { min-width: 13.2em; }
+.label.dark { fill: var(--cp-text); }
+/* Next tokens */
+.corpus { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.corpus p { display: flex; gap: 3px; }
+.corpus p > * { min-width: 30px; min-height: 50px; padding: 3px 7px 10px; border: 1px solid transparent; border-radius: 8px; font-size: 16px; font-weight: 400; line-height: 1.3; text-align: center; }
+.corpus button { position: relative; border-color: var(--cp-border); }
+.corpus button[aria-pressed="true"] { background: none; color: var(--cp-accent); border-color: var(--cp-accent); font-weight: 650; }
+.corpus button[aria-pressed="true"]:enabled:hover { background: none; color: var(--cp-accent); }
+.corpus .seen { background: var(--cp-highlight); }
+.corpus small { display: block; font-size: 12.5px; font-weight: 400; color: var(--cp-text-muted); }
+.corpus button::before, .corpus button::after { content: ""; position: absolute; left: 6px; bottom: 5px; width: calc(100% - 12px); height: 3px; border-radius: 2px; background: var(--cp-border); }
+.corpus button::after { width: calc((100% - 12px) * var(--p)); background: var(--cp-accent); }
+.cell { fill: var(--cp-surface-soft); }
+.chance { fill: var(--cp-accent); }
+.target { fill: none; stroke: var(--cp-text); stroke-width: 2; }
+.inverse { fill: var(--cp-accent-fg); }
+.average { stroke: var(--cp-accent); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.pick { fill: var(--cp-accent); stroke: var(--cp-text); stroke-width: 2.2; }
+.lab .written { display: grid; gap: 2px; align-content: start; min-height: 3em; padding: 0; list-style: none; }
+.written span:nth-child(2) { font-weight: 650; margin: 0 6px; }
+/* Demonstrations */
+.pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8em, auto); gap: 3px 10px; }
+.ask p { display: flex; align-items: center; justify-content: center; gap: .5em; padding: 8px 12px; border: 1px solid var(--cp-border); border-radius: 10px; text-align: center; }
+.ask p:first-child { display: block; }
+.ask p + p { border-color: var(--cp-accent); background: var(--cp-accent-soft); color: var(--cp-accent); }
+.ask .subtle { font-size: 13px; text-align: center; }
+.deadline { stroke: var(--cp-text); stroke-width: 1.4; }
+.asked { stroke: var(--cp-accent); stroke-dasharray: 3 4; }
+.demo { stroke: var(--cp-surface); stroke-width: 1.5; }
+.says-no { fill: var(--cp-accent); }
+.says-yes { fill: var(--cp-highlight); }
+.cross { stroke: var(--cp-text); stroke-width: 2.2; stroke-linecap: round; fill: none; }
+/* Rewards */
+.tried { fill: var(--cp-accent-soft); }
+.track { fill: var(--cp-surface-soft); }
+.won { fill: var(--cp-accent); }
+.key .other::before { border-color: var(--cp-link); }
+/* Validation */
+.ring { fill: var(--cp-surface); stroke: var(--cp-link); stroke-width: 2.4; }
+.gap { stroke: var(--cp-link); stroke-width: 1.5; opacity: .55; }
+.key .rings::before { width: 10px; height: 10px; border: 2px solid var(--cp-link); border-radius: 50%; }
+@media (max-width: 900px) and (min-width: 721px), (max-width: 520px) {
+  .scene .big { font-size: 26px; }
+}
+@media (max-width: 480px) {
+  th, td { padding: 7px 4px; font-size: 14px; }
+  :is(th, td):first-child { padding-left: 0; }
+  :is(th, td):last-child { padding-right: 0; }
+}
+@container (min-width: 600px) {
+  .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 430px) {
+  .choice { flex-wrap: wrap; }
+  .choice button { flex: 1 0 auto; }
+  .lab output { min-height: calc(4.35em + 20px); }
+  .cycle { gap: 14px; }
+  .cycle li { font-size: 13px; }
+  .cycle li + li::before { width: 14px; font-size: 13px; }
+  .cycle strong { font-size: 15px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .motion, .fill, .flow i, .flow > span { transition: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 </style>
 </head>
@@ -203,641 +405,1689 @@ footer { text-align: right; padding-top: 20px; }
       </svg>
       Tutorials on AI
     </div>
+    <button class="plain" id="expand">Expand all</button>
   </div>
 </header>
 <main>
-  <div class="cover">
-    <div class="intro">
-      <h1><span>4. Model Training</span> and Fine-Tuning</h1>
-      <p class="byline"><span class="author"><strong>Antonio Criminisi</strong><span class="subtle">VP Applied AI Science, Microsoft</span></span> <time class="subtle" datetime="2026-12-23">23 December 2026</time></p>
-      <p class="lead">Our route planner says it takes 18 minutes to walk to the station. We get there in 23. How can the model use that five-minute error to make a better prediction tomorrow?</p>
-      <p class="view-hint">No AI slop here, only the good old carbon-based one. Best viewed in full-screen.</p>
-    </div>
-    <figure class="scene">
-      <svg class="plot" viewBox="0 0 360 152" role="img" aria-label="Predicted and observed walking times from home to the station">
-        <path class="axis" d="M30 66H330M30 61v10M130 61v10M230 61v10M330 61v10"/>
-        <text x="30" y="90">08:40</text><text x="130" y="90">08:50</text><text x="230" y="90">09:00</text><text x="330" y="90">09:10</text>
-        <path class="dash" d="M260 42V121"/>
-        <path class="axis" d="M20 41l10-9 10 9v13H20ZM27 54V44h6v10"/>
-        <path id="walkLine" class="line motion" d="M0 66H10"/>
-        <g id="walker" class="motion"><circle class="dot" cy="66" r="6"/><text class="hot" y="27" id="prediction"></text><path class="line" d="M0 36V53"/></g>
-        <path class="axis" d="M254 117l6-6 6 6-6 6Z"/><text x="260" y="143">Observed · 09:03</text>
-      </svg>
-      <figcaption>
-        <div class="row"><button class="primary" id="coverStep">Train one step</button><button id="coverReset">Reset</button></div>
-        <output id="coverNote"></output>
-      </figcaption>
-    </figure>
+<div class="cover">
+  <div class="intro">
+    <h1><span>4. Model Training</span> and Fine-Tuning</h1>
+    <p class="byline row"><span class="author"><strong>Antonio Criminisi</strong><span class="subtle">VP Applied AI Science, Microsoft</span></span> <time class="subtle" datetime="2026-12-23">23 December 2026</time></p>
+    <p>Our route planner says it takes 18 minutes to walk to the station. We get there in 23. How can the model use that five-minute error to make a better prediction tomorrow?</p>
+    <p class="view-hint">No AI slop here, only the good old carbon-based one. Best viewed in full-screen.</p>
   </div>
-  <details id="introduction">
-    <summary><span class="index">00</span><span class="topic">Introduction</span><span class="subtle">What changes when a model learns?</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>In <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/#introduction">Tutorial 3</a>, we wanted to reach the station at least five minutes before the 09:05 train. Suppose we’ve never walked via Park Lane. How long should we allow?</p>
-        <p>We allow 18 minutes, as we would for Mill Road. Leaving at 08:40, we expect to arrive at 08:58, before our 09:00 deadline. We actually arrive at 09:03.</p>
-        <p>Select <strong>Train one step</strong> in the opening diagram. The estimate moves halfway from 18 to 23 minutes. Our new predicted arrival time is 09:00:30. Even that partial correction changes our plan: we’d better leave earlier.</p>
-        <p>Our model has one adjustable number, or <dfn>parameter</dfn>: the estimated walking time <i>w</i>. Using <i>w</i> to predict when we’ll arrive is <dfn>inference</dfn>. Updating <i>w</i> from an observed walk is <dfn>training</dfn>.</p>
-        <p>A transformer has many more parameters, including the entries of the embedding table <i>E</i> and the projection matrices <i>W</i><sub>Q</sub>, <i>W</i><sub>K</sub> and <i>W</i><sub>V</sub> from <a href="https://chermesant.github.io/AC_Tutorials_Attention/#learned">Tutorial 1</a>. Before we tackle all those numbers, how do we choose just one?</p>
-      </div>
-      <div class="lab">
-        <h3>Same model, different departure</h3>
-        <div class="row" id="departure" role="group" aria-label="Departure time"><button>08:40</button><button>08:37</button></div>
-        <label>Estimated walk <i>w</i> = <strong id="minutes"></strong><input id="estimate" type="range" min="15" max="30" value="18"></label>
-        <div class="flow"><span>Leave<b id="leave"></b></span><i>+</i><span>Minutes<b id="duration"></b></span><i>→</i><span class="current">Arrive<b id="arrival"></b></span></div>
-        <output id="inference"></output>
-        <p class="note">Set the walking time to 23 minutes. Can you reach the platform by 09:00 without changing the model?</p>
-        <p class="note">The journeys are fictional. Each panel runs a separate experiment in your browser.</p>
-      </div>
+  <figure class="scene">
+    <svg viewBox="0 0 540 226" role="img" aria-labelledby="mapTitle" aria-describedby="caption">
+      <title id="mapTitle">A walk from home to the station, as predicted by the model and as it really happened</title>
+      <path class="road" d="M88 112C100 112 92 62 116 62H424C448 62 440 112 452 112M88 112C100 112 92 162 116 162H424C448 162 440 112 452 112"/>
+      <path class="due" d="M379 48V197"/>
+      <text x="379" y="217">09:00 deadline</text>
+      <path class="trace" pathLength="1" d="M88 112C100 112 92 162 116 162H423"/>
+      <circle class="arrived" cx="423" cy="162" r="6"/>
+      <text class="start" x="114" y="189">Actual: 23 min</text>
+      <text x="423" y="189">09:03</text>
+      <g id="guess"></g>
+      <g transform="translate(44 108)">
+        <path class="wash" d="M-23 21V-9L0-29 23-9V21Z"/>
+        <path d="M-31-4 0-31 31-4M-23-10V21H23V-10M9-23V-31H18V-15M-30 21H30"/>
+        <path class="ink" d="M-6 21V2H6V21M-17-2H-11V6H-17ZM11-2H17V6H11Z"/>
+        <text y="47">Home</text><text y="70">08:40</text>
+      </g>
+      <g transform="translate(496 105)">
+        <path class="wash" d="M-23 17V-17Q-23-30 0-30T23-17V17Z"/>
+        <path d="M-23 11V-17Q-23-30 0-30T23-17V11Q23 17 17 17H-17Q-23 17-23 11ZM-19 17L-28 27M19 17L28 27M-24 23H24M-7-30L-13-38H13L7-30M-17-17H17V-1H-17ZM0-17V-1"/>
+        <g class="ink"><circle cx="-13" cy="8" r="3"/><circle cx="13" cy="8" r="3"/><path d="M-4 8H4"/></g>
+        <text y="50">Station</text><text y="73">09:05</text>
+      </g>
+      <g fill="var(--cp-surface)" class="ink"><circle cx="88" cy="112" r="4.5"/><circle cx="452" cy="112" r="4.5"/></g>
+    </svg>
+    <figcaption>
+      <div class="row"><button class="primary" id="trainOnce">Train one step</button><button id="trainReset">Reset</button></div>
+      <p id="caption" aria-live="polite"></p>
+    </figcaption>
+  </figure>
+</div>
+<noscript>Enable JavaScript to run the examples and animations. All calculations run locally.</noscript>
+
+<details id="introduction">
+<summary><span class="index">00</span><span class="topic">Introduction</span><span class="subtle">What changes when a model learns?</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>In <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/#introduction" target="_blank" rel="noopener">Tutorial&nbsp;3</a>, we left home at 08:40 and had to reach the station by 09:00, five minutes before the 09:05 train. Today Mill Road is flooded, so we take Park Lane, which we’ve never walked before. The model guesses 18 minutes, the same as Mill Road. We arrive at 09:03, three minutes past our deadline. What will the model do with that mistake?</p>
+    <p>Nothing, unless we make it learn. Every prediction depends on numbers inside the model, called its <dfn>parameters</dfn> or <dfn>weights</dfn>. Ours has only one, <i>w</i>: its estimate, in minutes, of how long the walk takes. Using <i>w</i> to make a prediction is <dfn>inference</dfn>, and it leaves <i>w</i> exactly as it was. Changing <i>w</i> in response to a mistake is <dfn>training</dfn>.</p>
+    <p>Press <strong>Next morning</strong>. The model predicts 18 minutes, we walk, and it takes 23. We compare the two, then update <i>w</i> by moving it halfway toward the real walk, to 20.5. If we left at 08:40 again tomorrow, the model would now expect us at 09:00:30, so it tells us to leave earlier. Press <strong>Play</strong> to watch ten mornings go by. The estimate climbs quickly, then hovers around 23.</p>
+    <p>Now choose <strong>Keep <i>w</i> fixed</strong> and walk the same ten mornings. The model is far too optimistic every day, however many walks we take. Experience doesn’t improve a model by itself. Something has to turn each mistake into a change to the parameters.</p>
+    <p>Language models go through the same four steps, with many more numbers to change. The matrices <i>E</i>, <i>W</i><sub><i>Q</i></sub>, <i>W</i><sub><i>K</i></sub> and <i>W</i><sub><i>V</i></sub> in <a href="https://chermesant.github.io/AC_Tutorials_Attention/#learned" target="_blank" rel="noopener">Tutorial&nbsp;1</a> were all learned this way, and GPT-3 had 175 billion parameters in total <a class="cite" href="#ref-gpt">(Brown et al., 2020)</a>. In sections&nbsp;1 to&nbsp;3 we’ll work out which way each parameter should move, and how far. In sections&nbsp;4 to&nbsp;6 we’ll teach a model to continue a text, to follow examples and to learn from its own attempts. In section&nbsp;7 we’ll check whether it works on a walk it has never seen.</p>
+    <p>Our walks didn’t all take the same time. Which single number should <i>w</i> aim for? First we have to decide <a href="#supervised">what makes one estimate better than another</a>.</p>
+  </div>
+  <div class="lab">
+    <h3>Ten mornings on Park Lane</h3>
+    <p class="hint">Press Next morning to go through the four steps once. Then press Play.</p>
+    <div class="row"><div class="choice" id="habit" role="group" aria-label="Does the model learn?"><button>Train after each walk</button><button>Keep <i>w</i> fixed</button></div></div>
+    <ol class="cycle" id="cycle"></ol>
+    <div><svg class="plot live" id="mornings" role="img" aria-label="Predicted and actual walking times over ten mornings"><g></g></svg></div>
+    <p class="key"><span class="dots">Actual walk</span><span>Prediction</span><span class="bars">Error</span></p>
+    <output id="morningsNote"></output>
+    <div class="row"><button class="primary" id="nextMorning">Next morning</button><button class="play" id="playMornings">Play</button><button class="plain" id="resetMornings">Reset</button></div>
+  </div>
+</div>
+</details>
+
+<details id="supervised">
+<summary><span class="index">01</span><span class="topic">Supervised learning</span><span class="subtle">From labeled examples to a loss</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>Three walks down Park Lane took 21, 23 and 25 minutes. Choose a single number for tomorrow, and be ready to defend it.</p>
+    <p>In <dfn>supervised learning</dfn>, every example comes with its answer. Here the answer is the real walking time, called the <dfn>label</dfn> or <dfn>target</dfn>, <i>y</i>. The model’s prediction is <i>ŷ</i> (“<i>y</i> hat”). For now it says the same thing every day, so <i>ŷ</i> = <i>w</i>.</p>
+    <p>Drag the line to make a guess, and look at the three errors, <i>ŷ</i> − <i>y</i>. We can’t just add them up: two minutes too long would cancel two minutes too short, and a bad guess could look perfect. So we square each error first:</p>
+    <div class="formula"><math display="block" aria-label="The loss for one example is half of the squared difference between the prediction and the label"><mi>ℓ</mi><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msup><mrow><mo>(</mo><mover accent="true"><mi>y</mi><mo stretchy="false">^</mo></mover><mo>−</mo><mi>y</mi><mo>)</mo></mrow><mn>2</mn></msup></math></div>
+    <p>This is the <dfn>loss</dfn> for one walk: the smaller, the better. Squares also punish big mistakes, because an error twice as large has a square four times as large. The ½ makes no difference to which guess is best, and it’ll pay off in the next section. The average over all the walks is the loss for the whole set, <i>L</i>. As you drag the line you trace out its curve, which is lowest at the mean, 23 minutes.</p>
+    <p>Now suppose we stopped to chat on the third walk, and it took 31 minutes. The mean moves up to 25, which is longer than two of our three walks. If we average the absolute errors instead, without squaring them, the best answer is the median, and that’s still 23. Neither answer is wrong. The loss is how we tell the model what we care about, and training will pursue exactly that, nothing more.</p>
+    <p>With one parameter, we can draw the whole curve and point to its lowest place. With billions, we can’t. <a href="#descent">How do we find our way down?</a></p>
+  </div>
+  <div class="lab">
+    <h3>Choose one number for tomorrow</h3>
+    <p class="hint">Drag the rose line up or down. The larger a square, the more that error counts.</p>
+    <div class="pair">
+      <div><svg class="plot live upright" id="walks" role="img" aria-label="Three walking times, our guess, and the square of each error"><g></g><rect class="grip" id="guessGrip" x="0" height="44"/></svg></div>
+      <div><svg class="plot live" id="scoring" role="img" aria-label="The squared-error loss and the average absolute error, for every possible guess"><g></g></svg></div>
     </div>
-  </details>
-  <details id="supervised">
-    <summary><span class="index">01</span><span class="topic">Supervised learning</span><span class="subtle">From labeled examples to a loss</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>On three mornings, the same walk takes 21, 23 and 25 minutes. How well does a single estimate of 23 minutes fit all three walks?</p>
-        <p>In <dfn>supervised learning</dfn>, each example pairs an input with a target, or <dfn>label</dfn>. Here the input is the route, always Park Lane. The target <i>y</i> is the measured time. The prediction <span class="math">ŷ</span> (“y hat”) is our estimate <i>w</i>.</p>
-        <p>Subtract each observation from our prediction. The errors are +2, 0 and −2 minutes. They add up to zero, yet two predictions are wrong. To prevent cancellation, we square each error. Our <dfn>loss</dfn> for one walk is half the squared error:</p>
-        <p class="eq">ℓ = ½(ŷ − <i>y</i>)².</p>
-        <p>We average the losses over a group of examples, or <dfn>batch</dfn>, to get <i>L</i>. Here the losses are 2, 0 and 2, so <span class="math"><i>L</i> = 4/3</span>. Try moving the slider. Can you get the loss any lower?</p>
-        <p>For squared error, the best constant prediction is the <dfn>mean</dfn>, or average, of the times. Change the last walk to 31 minutes and select <strong>Use the mean</strong>. The best estimate rises from 23 to 25. Now select <strong>Use the median</strong>. The middle time, still 23, minimizes the average <em>absolute</em> error instead. The choice of loss changes what the model learns.</p>
-      </div>
-      <div class="lab">
-        <h3>One prediction, three observations</h3>
-        <div class="row" role="group" id="walks" aria-label="Third observation"><button>Last walk: 25 min</button><button>Last walk: 31 min</button></div>
-        <label>Prediction <i>w</i> = <strong id="guessValue"></strong><input id="guess" type="range" min="18" max="32" step=".5" value="23"></label>
-        <div id="errors" class="bars"></div>
-        <p class="note" id="barScale"></p>
-        <p class="eq" id="meanLoss"></p>
-        <div class="row"><button id="fit" class="primary">Use the mean</button><button id="median">Use the median</button></div>
-        <output id="fitNote"></output>
-      </div>
+    <output id="guessNote"></output>
+    <label>Our guess, <i>w</i> = <strong id="guessValue"></strong> min<input type="range" id="guessRange" min="18" max="32" step=".5"></label>
+    <div class="row">
+      <span class="try">Third walk</span>
+      <div class="choice" id="thirdWalk" role="group" aria-label="Length of the third walk"><button>25 min</button><button>31 min</button></div>
+      <button id="useMean" aria-pressed="false">Use the mean</button><button id="useMedian" aria-pressed="false">Use the median</button>
     </div>
-  </details>
-  <details id="descent">
-    <summary><span class="index">02</span><span class="topic">Gradient descent</span><span class="subtle">Which way, and how far?</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>For our three walks we could calculate the best estimate directly. For a neural network we rarely have such a shortcut. How can we improve a weight without knowing its best value?</p>
-        <p>Return to the walks of 21, 23 and 25 minutes. The curve shows the average loss <i>L</i> for each estimate <i>w</i>. The slope of the short straight line, the tangent, tells us how fast the loss changes near our estimate. We call this slope the <dfn>derivative</dfn>.</p>
-        <p>For one walk, differentiating <span class="math">½(<i>w</i> − <i>y</i>)²</span> gives <span class="math"><i>w</i> − <i>y</i></span>: the 2 from the square cancels the ½. Averaging the three slopes gives</p>
-        <p class="eq"><i>g</i> = d<i>L</i>/d<i>w</i> = <i>w</i> − 23.</p>
-        <p>At 18 the slope is −5, so a small step to the right lowers the loss. At 25 the slope is +2, so we should step left. <dfn>Gradient descent</dfn> handles both cases by subtracting a multiple of the slope <a class="cite" href="#ref-general">(Goodfellow et al., 2016, §4.3)</a>:</p>
-        <p class="eq"><i>w</i><sub>new</sub> = <i>w</i> − <i>η</i> <i>g</i>.</p>
-        <p>The <dfn>learning rate</dfn> <i>η</i> (“eta”) controls the step size. With <span class="math"><i>η</i> = 0.5</span>, we get 18 − 0.5 × (−5) = 20.5. That’s why we corrected half the error in the opening diagram. The slope is the same in both examples because the average of the three walks is also 23 minutes.</p>
-        <p>Try <strong>Play</strong> at 1.5, then reset and try 2.1. Both rates take us past the minimum. At 1.5, each step brings us closer. At 2.1, each takes us farther away. These numbers are specific to this curve.</p>
-        <p>With several parameters we need a slope for each one. Together they form the <dfn>gradient</dfn>. How do we find all those slopes from a single prediction?</p>
-      </div>
-      <div class="lab">
-        <div class="spread"><h3>Follow the slope</h3><span class="note" id="steps"></span></div>
-        <svg class="plot" id="bowl" viewBox="0 0 360 228" role="img" aria-label="Average loss versus estimated walking time">
-          <path class="axis" d="M36 16V184H340"/>
-          <text x="20" y="24">50</text><text x="20" y="188">0</text><text x="70" y="14">Loss L</text>
-          <path id="parabola" class="curve"/>
-          <path class="dash" d="M188 180V184"/>
-          <text x="36" y="202">13</text><text x="112" y="202">18</text><text x="188" y="202">23</text><text x="264" y="202">28</text><text x="340" y="202">33</text>
-          <text x="188" y="224">Estimate w (minutes)</text>
-          <path class="dash" id="trail"/><g id="past"></g>
-          <g id="ball"><path class="axis" id="tangent"/><circle r="6" class="dot"/></g>
-        </svg>
-        <div class="spread"><strong id="weights"></strong><span id="slope"></span></div>
-        <label>Learning rate <i>η</i> = <strong id="rateValue"></strong><input type="range" min=".1" max="2.1" value=".5" step=".1" id="rate"></label>
-        <div class="row"><button class="primary" id="step">One step</button><button id="play">Play</button><button id="reset">Reset</button></div>
-        <output id="next"></output>
-        <p class="note">The dashed trail joins successive estimates. Reset keeps your learning rate. Try 1 for a single jump to the minimum of this particular curve.</p>
-      </div>
+  </div>
+</div>
+</details>
+
+<details id="descent">
+<summary><span class="index">02</span><span class="topic">Gradient descent</span><span class="subtle">Which way, and how far?</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>We’re on a hillside in thick fog and want to get down to the valley. We can’t see it, but we can feel which way the ground slopes under our feet. What do we do?</p>
+    <p>We take a step downhill, feel the ground again, and repeat. That’s <dfn>gradient descent</dfn> <a class="cite" href="#ref-general">(Goodfellow et al., 2016, §4.3)</a>. Our height is the loss <i>L</i>, our position is the parameter <i>w</i>, and the steepness under our feet is the slope, or <dfn>gradient</dfn>, <i>g</i> = d<i>L</i>/d<i>w</i>. Where the slope is positive, the loss rises as <i>w</i> grows, so we move the other way:</p>
+    <div class="formula"><math display="block" aria-label="The new w equals the old w minus eta times the slope g"><msub><mi>w</mi><mtext>new</mtext></msub><mo>=</mo><mi>w</mi><mo>−</mo><mi>η</mi><mi>g</mi></math></div>
+    <p>The <dfn>learning rate</dfn> <i>η</i> (“eta”) sets how far we go for a given slope. Drag the ball along the curve and watch the arrow, which shows the next step: long where the ground is steep, short where it’s nearly flat. Turn on <strong>Fog</strong> to see what the algorithm sees, which is only the ground right under the ball.</p>
+    <p>Press <strong>Start at −9</strong>. The ball rolls into the valley on the left and stops, because the slope there is zero. It has found a <dfn>local minimum</dfn>: lower than everything nearby, but not the lowest point on the curve. <strong>Start at −2</strong>, and it finds the <dfn>global minimum</dfn> in the middle. <strong>Start everywhere</strong> drops 41 balls at once, and only 13 of them reach the deepest valley. Where we start decides where we finish.</p>
+    <p>Now switch to <strong>Walking times</strong>, the loss from the last section. Its slope is <i>g</i> = <i>w</i> − 23, which is simply our average error. This is where the ½ pays off: it cancels the 2 that comes from differentiating a square. With <i>η</i> = 0.5 each step halves the distance to 23, just as each of our ten mornings moved us halfway to that day’s walk. With 1 we land on 23 in a single step. With 1.5 we overshoot, but still settle. With 2.1 every step takes us farther away. If the learning rate is too small we waste time, and if it’s too large we never arrive.</p>
+    <p class="note">The curve with three valleys is made up for this demonstration: <span class="nowrap"><i>L</i>(<i>w</i>) = 1 + <i>w</i>²/10 + 3(1 − cos <i>w</i>).</span></p>
+    <p>Every parameter needs its own slope. Trying out billions of them, one at a time, would take forever. <a href="#backprop">Can we find all the slopes at once?</a></p>
+  </div>
+  <div class="lab">
+    <h3>Roll downhill</h3>
+    <p class="hint">Drag the ball anywhere on the curve, then press One step or Play.</p>
+    <div class="spread">
+      <div class="choice" id="terrain" role="group" aria-label="Curve"><button>Three valleys</button><button>Walking times</button></div>
+      <button id="fog" aria-pressed="false">Fog</button>
     </div>
-  </details>
-  <details id="backprop">
-    <summary><span class="index">03</span><span class="topic">Backpropagation</span><span class="subtle">How sensitive is the loss to each parameter?</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>Suppose the walk via Park Lane is 2 km. At 9 minutes per kilometer, with a one-minute wait at the crossing, we’d predict 19 minutes. That’s four minutes less than the walk took. Should we change the pace, the waiting time or both?</p>
-        <p>Our input is the distance <i>d</i>. Our two parameters are the pace <i>u</i> and the waiting time <i>b</i>. The <dfn>forward pass</dfn> computes the prediction and the loss:</p>
-        <p class="eq">ŷ = <i>d</i> <i>u</i> + <i>b</i>, &nbsp; ℓ = ½(ŷ − 23)².</p>
-        <p>Step through the calculation, then select <strong>Go backward</strong>. The slope of the loss with respect to the prediction is the error, 19 − 23 = −4. Each extra minute of waiting adds one minute to the prediction. Each extra minute per kilometer adds <em>two</em> minutes because we walk 2 km.</p>
-        <p>Multiply the slope of the loss by each of those factors. This is the <dfn>chain rule</dfn>. The symbol ∂ means we vary one parameter while holding the other fixed:</p>
-        <p class="eq"><span>∂ℓ/∂<i>b</i> = (ŷ − 23) × 1 = −4,</span> &nbsp; <span>∂ℓ/∂<i>u</i> = (ŷ − 23) × <i>d</i> = −8.</span></p>
-        <p><dfn>Backpropagation</dfn> computes the gradient by applying the chain rule backward from the loss, adding contributions where paths meet <a class="cite" href="#ref-back">(Rumelhart et al., 1986)</a>. The <dfn>optimizer</dfn> uses that gradient to change the parameters. Select <strong>Update both</strong>. With a learning rate of 0.1, the pace becomes 9.8 min/km and the wait 1.4 minutes. The new prediction is 21 minutes.</p>
-        <p>Many pairs of values give 23 minutes. We can supply the right answer without knowing the right weights. That’s just as well when we train a language model.</p>
-      </div>
-      <div class="lab">
-        <h3>Forward for the loss, backward for the gradient</h3>
-        <div class="flow" id="chain"><span>Pace <i>u</i><b id="pace"></b></span><i>→</i><span>2<i>u</i><b id="walking"></b></span><i>→</i><span>+ <i>b</i><b id="pred"></b></span><i>→</i><span>Loss<b id="loss"></b></span></div>
-        <div class="spread"><span id="wait"></span><span>Target: 23 min</span></div>
-        <div class="row"><button id="backStep" class="primary">Start forward pass</button><button id="backReset">Reset</button></div>
-        <output id="backNote"></output>
-        <p class="note">Both gradients come from the same forward pass. Neither parameter changes until you select <strong>Update both</strong>.</p>
-      </div>
+    <div><svg class="plot live sideways" id="hill" role="img" aria-label="The loss as a curve, with a ball at the current value of w and an arrow for the next step"><defs><radialGradient id="mist" gradientUnits="userSpaceOnUse"><stop class="mist" offset=".35" stop-opacity="0"/><stop class="mist" offset="1"/></radialGradient></defs><g></g></svg></div>
+    <output id="hillNote"></output>
+    <div class="pair">
+      <label>Start at <i>w</i> = <strong id="startValue"></strong><input type="range" id="startRange"></label>
+      <label>Learning rate <i>η</i> = <strong id="rateValue"></strong><input type="range" id="rateRange"></label>
     </div>
-  </details>
-  <details id="pretraining">
-    <summary><span class="index">04</span><span class="topic">How does a decoder learn from text?</span><span class="subtle">Next-token prediction and cross-entropy</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>We needed a watch to label our walks. Who labels the words in a book? In “the river bank”, the text itself tells us what follows “the river”.</p>
-        <p>As in <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/#thinking">Tutorial 3</a>, <i>t</i><sub><i>i</i></sub> is the token at position <i>i</i>, counting from 0, and <i>x</i><sub><i>i</i></sub> is its input vector. At position 1 the decoder can read “the river”. The <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/#generate">language model head</a> assigns a probability to each possible next token.</p>
-        <p>We can’t subtract one word from another. Instead, we measure the probability <i>p</i> assigned to the actual next token, here <i>t</i><sub>2</sub> (“bank”). Writing <i>θ</i> (“theta”) for all the parameters, we have</p>
-        <p class="eq"><span><i>p</i> = <i>P</i><sub>θ</sub>(<i>t</i><sub><i>i</i>+1</sub> | <i>t</i><sub>0</sub>, …, <i>t</i><sub><i>i</i></sub>),</span> &nbsp; <span>ℓ<sub><i>i</i></sub> = −ln <i>p</i>.</span></p>
-        <p>The negative natural logarithm of <i>p</i> gives the <dfn>cross-entropy loss</dfn> for this target. Move the slider from 50% to 1%. The loss rises from about 0.69 to 4.61. A confident mistake costs more.</p>
-        <p>Select <strong>Position 2</strong>. Even if the model predicted “water”, we give it the actual word “bank” to predict the period. This is <dfn>teacher forcing</dfn>. Each position predicts the token one place ahead. The <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/#decoder">causal mask</a> blocks each position from reading ahead, so we can train on all these predictions in parallel without revealing the answers <a class="cite" href="#ref-transformer">(Vaswani et al., 2017)</a>.</p>
-        <p>Deriving targets from the data itself is <dfn>self-supervised learning</dfn>. Training a general model this way on a large collection of text is one form of <dfn>pretraining</dfn> <a class="cite" href="#ref-gpt">(Brown et al., 2020)</a>.</p>
-        <p>We average the token losses in a mini-batch of sequences to get <i>L</i>. Backpropagation gives us ∇<sub>θ</sub><i>L</i>, one slope for each parameter. The gradient descent rule from <a href="#descent">section 2</a> becomes</p>
-        <p class="eq"><i>θ</i><sub>new</sub> = <i>θ</i> − <i>η</i> ∇<sub>θ</sub><i>L</i>.</p>
-        <p>Estimating the gradient from a random batch at each step gives us <dfn>mini-batch stochastic gradient descent</dfn>. One pass through the training set is an <dfn>epoch</dfn>. Optimizers such as Adam also use past gradients to adjust the steps <a class="cite" href="#ref-adam">(Kingma &amp; Ba, 2015)</a>.</p>
-      </div>
-      <div class="lab">
-        <h3>Where does the target come from?</h3>
-        <div class="row" id="prefix" role="group" aria-label="Last visible token position"><button>Position 0</button><button>Position 1</button><button>Position 2</button></div>
-        <div class="flow" id="sentence"><span>0<b>the</b></span><span>1<b>river</b></span><span>2<b>bank</b></span><span>3<b>.</b></span></div>
-        <p id="pair"></p>
-        <label>Probability of the target <i>p</i> = <strong id="probability"></strong><input type="range" id="prob" min="1" max="100" value="50"></label>
-        <svg class="plot" viewBox="0 0 360 160" role="img" aria-label="Negative log probability falls steeply at first and reaches zero at probability one">
-          <path class="axis" d="M38 10V126H338"/><path id="logPath" class="curve"/>
-          <text x="20" y="17">5</text><text x="18" y="130">0</text><text x="70" y="18">Loss</text>
-          <text x="38" y="146">0</text><text x="188" y="146">0.5</text><text x="338" y="146">1</text>
-          <circle class="dot motion" r="6" id="logPoint"/>
-        </svg>
-        <output id="tokenLoss"></output>
-        <p class="note">Each word and the final period count as separate tokens. The highlighted token is the target, hidden from the predicting position. You set its probability here; no transformer is running.</p>
-      </div>
+    <div class="row"><button class="primary" id="stepDown">One step</button><button class="play" id="playDown">Play</button><button class="plain" id="resetDown">Reset</button></div>
+    <div class="row"><span class="try">Try</span><div class="row" id="tries"></div></div>
+  </div>
+</div>
+</details>
+
+<details id="backprop">
+<summary><span class="index">03</span><span class="topic">Backpropagation</span><span class="subtle">How sensitive is the loss to each parameter?</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>Park Lane is 2 km long, with one road to cross. At 9 minutes per kilometer, plus a minute to cross, the model predicts 19 minutes. The walk takes 23. Which number was wrong, the pace or the wait?</p>
+    <p>We can’t tell from one walk, so we ask a different question: how much would the loss change if we changed each number slightly? Call the pace <i>u</i> and the wait <i>b</i>. A number that’s simply added on, like the wait, is called a <dfn>bias</dfn>. Over a distance <i>d</i>, the prediction is <i>ŷ</i> = <i>du</i> + <i>b</i>. Press the button three times to go through the calculation, from the inputs to a loss of 8. This is the <dfn>forward pass</dfn>.</p>
+    <p>Now go through the same steps in reverse. The loss changes with the prediction at a rate of <i>ŷ</i> − <i>y</i> = 19 − 23 = −4. The wait is added to the prediction just once, so its slope is also −4. The pace counts twice, once for each kilometer, so its slope is −8:</p>
+    <div class="formula"><math display="block" aria-label="The slope of the loss with respect to u is y hat minus y, times d, which is minus 8. The slope with respect to b is y hat minus y, which is minus 4."><mfrac><mrow><mo>∂</mo><mi>ℓ</mi></mrow><mrow><mo>∂</mo><mi>u</mi></mrow></mfrac><mo>=</mo><mo stretchy="false">(</mo><mover accent="true"><mi>y</mi><mo stretchy="false">^</mo></mover><mo>−</mo><mi>y</mi><mo stretchy="false">)</mo><mspace width=".15em"/><mi>d</mi><mo>=</mo><mo>−</mo><mn>8</mn><mspace width="2em"/><mfrac><mrow><mo>∂</mo><mi>ℓ</mi></mrow><mrow><mo>∂</mo><mi>b</mi></mrow></mfrac><mo>=</mo><mover accent="true"><mi>y</mi><mo stretchy="false">^</mo></mover><mo>−</mo><mi>y</mi><mo>=</mo><mo>−</mo><mn>4</mn></math></div>
+    <p>Multiplying the rates along the path like this is the <dfn>chain rule</dfn>, and applying it from the loss all the way back to the parameters is <dfn>backpropagation</dfn> <a class="cite" href="#ref-back">(Rumelhart et al., 1986)</a>. The curly ∂ means that we change one quantity and hold the others still. You can check a slope with <strong>Nudge <i>u</i></strong>. Raise the pace by 0.1, and the loss falls by 0.78, close to the 0.8 that the slope promised.</p>
+    <p>But nudging needs a new forward pass for every parameter. Backpropagation finds all the slopes in one backward pass, whether there are two of them or billions.</p>
+    <p>The slopes don’t change anything by themselves. That’s the job of the <dfn>optimizer</dfn>, which takes a step of gradient descent on every parameter. With <i>η</i> = 0.1, the pace becomes 9.8, the wait becomes 1.4, and the new prediction is 21. They share the blame, and the parameter with the steeper slope moves more.</p>
+    <p>Press <strong>Play</strong> and follow the dot on the map. It closes in on the line where <i>ŷ</i> = 23, but every point on that line predicts 23 just as well: a brisk pace with a long wait, or a slow pace with hardly any wait. One walk can’t tell us which is right, but a walk of a different length could. It’s one reason why models with many parameters need so much data.</p>
+    <p>For our walks, a watch provided the answers. <a href="#pretraining">Who provides them for billions of sentences?</a></p>
+  </div>
+  <div class="lab">
+    <h3>Share the blame</h3>
+    <p class="hint">Press the rose button to go forward to the loss, then back to the two parameters.</p>
+    <div class="pair">
+      <div><svg class="plot live" id="graph" role="img" aria-label="The calculation of the loss from the pace and the wait, with slopes flowing back"><g></g></svg></div>
+      <div><svg class="plot live anywhere" id="pairs" role="img" aria-label="Map of the loss for every pace and wait. The loss is zero along a line."><defs><clipPath id="pairsClip"><rect/></clipPath><linearGradient id="pairsShade" gradientUnits="userSpaceOnUse"></linearGradient></defs><g></g><circle class="grip" id="pairsGrip" r="24"/></svg></div>
     </div>
-  </details>
-  <details id="tuning">
-    <summary><span class="index">05</span><span class="topic">Fine-tuning a pretrained model</span><span class="subtle">Learning from demonstrations</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>A plausible continuation isn’t always a useful answer. Ask “I arrive at 09:03. Am I there by 09:00?” and the model might reply “The 09:05 train hasn’t left yet.” We wanted a direct “No”.</p>
-        <p>We can adapt a pretrained model by training it further on examples of the responses we want. This is <dfn>supervised fine-tuning</dfn> (SFT) <a class="cite" href="#ref-sft">(Ouyang et al., 2022)</a>. We keep the next-token loss from section 4. Here we score only the answer tokens, using the question as context <a class="cite" href="#ref-completion">(Hugging Face, SFT Trainer)</a>.</p>
-        <p>Let’s isolate the output head. Our toy model can reply with just one token, “Yes” or “No”. We supply the decoder’s last vector by hand: <span class="math"><i>h</i> = [1, <i>s</i>]</span>, where <i>s</i> is +1 after the deadline and −1 at or before it. The head must learn how to use this feature.</p>
-        <p>Give “Yes” a score of 0. The score for “No” is the dot product of <i>h</i> and the weights <span class="math">[<i>b</i>, <i>w</i>]</span>: <span class="math"><i>z</i> = <i>b</i> + <i>w</i> <i>s</i></span>. The <dfn>bias</dfn> <i>b</i> is the same for both prompts. The term <i>w</i> <i>s</i> changes sign. As in <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/#classify">Tutorial 2</a>, softmax over these scores gives a sigmoid:</p>
-        <p class="eq"><i>P</i><sub>θ</sub>(“No” | prompt) = 1 / (1 + e<sup>−<i>z</i></sup>).</p>
-        <p>Train on the 09:03 example and watch the probability of “No” for <em>08:58</em>. With <strong>Bias only</strong> it rises, making the correct answer “Yes” less likely. With <strong>Feature only</strong> it falls. Try <strong>Both</strong>. Can you see why the two updates cancel for 08:58?</p>
-        <p>In <dfn>full fine-tuning</dfn> all the model’s weights can change. Here we’ve kept the input features fixed and trained only the head. Another option, <dfn>low-rank adaptation</dfn> (LoRA), keeps the original matrices fixed and learns a correction to each selected matrix as the product of two smaller ones <a class="cite" href="#ref-lora">(Hu et al., 2022)</a>. Simply putting an example in the prompt changes no weights at all.</p>
-      </div>
-      <div class="lab">
-        <h3>Will one example change both answers?</h3>
-        <p>“I arrive at 09:03. Am I there by 09:00?”</p>
-        <p class="note">Demonstrated answer: <strong>No</strong>. Only this late example is used for updates.</p>
-        <div class="row" id="tuneMode" role="group" aria-label="Trainable parameter"><button>Bias only</button><button>Feature only</button><button>Both</button></div>
-        <div class="spread"><span id="bias"></span><span id="feature"></span></div>
-        <strong>Probability of “No”</strong>
-        <div class="bars" id="responses"></div>
-        <div class="row"><button class="primary" id="learn">Train one step</button><button id="restore">Reset</button></div>
-        <output id="tuneNote"></output>
-        <p class="note">For the target “No”, the loss is −ln <i>P</i>(“No”) and its slope with respect to <i>z</i> is <i>P</i>(“No”) − 1. Since <i>s</i> = +1 for 09:03, both weights have that same slope. We update the selected weights with <i>η</i> = 0.5. Switching modes resets both weights.</p>
-      </div>
+    <output id="passNote"></output>
+    <div class="row"><button class="primary next-action" id="nextPass"></button><button class="play" id="playPass">Play</button><button class="plain" id="resetPass">Reset</button></div>
+    <div class="pair">
+      <label>Pace, <i>u</i> = <strong id="paceValue"></strong> min/km<input type="range" id="paceRange" min="6" max="14" step=".1"></label>
+      <label>Wait, <i>b</i> = <strong id="waitValue"></strong> min<input type="range" id="waitRange" min="0" max="6" step=".1"></label>
     </div>
-  </details>
-  <details id="reinforcement">
-    <summary><span class="index">06</span><span class="topic">Reinforcement learning</span><span class="subtle">Learning from the consequences of a choice</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>In section 5 we supplied an answer to imitate. What if it’s easier to check a solution than to write one? We can let the model try, then reward it for getting the answer right.</p>
-        <p>In <dfn>reinforcement learning</dfn> (RL), a <dfn>policy</dfn> assigns probabilities to possible actions in a given situation. An action might be a token or a tool call. Here it’s a complete answer. A <dfn>grader</dfn> assigns each answer a reward <i>r</i>: 1 for a pass, 0 for a failure.</p>
-        <p>Recall the three attempts from <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/#training">Tutorial 3</a>. A is correct. B gets the time wrong and C gets the verdict wrong. With <strong>Verdict only</strong>, two of the three equally likely answers pass. The <dfn>expected reward</dfn> is ⅔, even though the chance of a fully correct answer is only ⅓.</p>
-        <p>Select <strong>Play</strong>. The probabilities of A and B rise together, even though B is wrong. Switch to <strong>Time and verdict</strong>. Only A passes now. The expected reward drops immediately, but the probabilities won’t change until we train again.</p>
-        <p>Here the three scores <i>z</i><sub><i>j</i></sub> are the trainable parameters. Softmax turns them into probabilities <i>p</i><sub><i>j</i></sub>. Weight each reward <i>r</i><sub><i>j</i></sub> by its probability and add to get the expected reward <i>J</i>. Differentiating through softmax gives the slope for each score:</p>
-        <p class="eq"><span><i>J</i> = ∑<sub><i>j</i></sub> <i>p</i><sub><i>j</i></sub> <i>r</i><sub><i>j</i></sub>,</span> &nbsp; <span>∂<i>J</i>/∂<i>z</i><sub><i>j</i></sub> = <i>p</i><sub><i>j</i></sub> (<i>r</i><sub><i>j</i></sub> − <i>J</i>).</span></p>
-        <p>We want <i>J</i> to rise, so we <em>add</em> a multiple of the gradient. This is <dfn>gradient ascent</dfn>. Scores rise for above-average rewards and fall for below-average ones. Here we can grade all three answers and compute the gradient exactly. For a language model we can estimate it from sampled replies instead <a class="cite" href="#ref-policy">(Williams, 1992)</a>.</p>
-        <p>Fine-tuning tells us we’re adapting an existing model. Supervision and reinforcement tell us what feedback we use. We can use both in sequence, as in InstructGPT <a class="cite" href="#ref-sft">(Ouyang et al., 2022)</a>. But how do we know whether the model has improved on questions it hasn’t seen?</p>
-      </div>
-      <div class="lab">
-        <h3>Train the policy, then change the grader</h3>
-        <p>“Leave at 08:40. Walk for 23 minutes. When do you arrive? Is that by 09:00?”</p>
-        <div class="row" id="grader" role="group" aria-label="Reward criterion"><button>Verdict only</button><button>Time and verdict</button></div>
-        <div class="bars" id="attempts"></div>
-        <div class="row"><button class="primary" id="rewardStep">One update</button><button id="rewardPlay">Play</button><button id="rewardReset">Reset</button></div>
-        <output id="rewardNote"></output>
-        <p class="note">Bar length is the chance of choosing that answer, not its reward. We update all three scores together with a learning rate of 1. Changing the grader keeps the current policy. Reset restores equal probabilities.</p>
-      </div>
+    <div class="row"><span class="try">Check a slope</span><button id="nudgeU">Nudge <i>u</i></button><button id="nudgeB">Nudge <i>b</i></button></div>
+  </div>
+</div>
+</details>
+
+<details id="pretraining">
+<summary><span class="index">04</span><span class="topic">How does a decoder learn from text?</span><span class="subtle">Next-token prediction and cross-entropy</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>Open a book, cover everything after “the river”, and guess the next word. Then uncover it. You’ve just written an exercise and marked it, without anyone’s help.</p>
+    <p>A decoder learns in the same way. The text is both the question and the answer: at every position, the next token is the label. This is <dfn>self-supervised learning</dfn>. When it’s done on a huge amount of general text, it’s called <dfn>pretraining</dfn>. The model gives a probability to every token in its vocabulary,</p>
+    <div class="formula"><math display="block" aria-label="The probability of token i plus 1, given tokens 0 to i, computed with parameters theta"><msub><mi>P</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>t</mi><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>∣</mo><msub><mi>t</mi><mn>0</mn></msub><mo>,</mo><mo>…</mo><mo>,</mo><msub><mi>t</mi><mi>i</mi></msub><mo stretchy="false">)</mo></math></div>
+    <p>where <i>θ</i> (“theta”) stands for all of its parameters together. Now look at the probability <i>p</i> that it gave to the token that really came next. The loss for this token is <span class="nowrap"><i>ℓ</i> = −ln <i>p</i>,</span> where ln is the natural logarithm, and it’s called the <dfn>cross-entropy</dfn>. If <i>p</i> is 50%, the loss is 0.69. If <i>p</i> is 1%, it’s 4.61. It’s zero only when the model was certain and right, and it grows without limit as <i>p</i> gets closer to zero, so being confident and wrong is expensive.</p>
+    <p>The tiny model here reads three short sentences. At first it finds all seven tokens equally likely. Press <strong>Write a sentence</strong> and you’ll get nonsense. Then press <strong>Play</strong> to train it, and ask for another. The loss has fallen, and the new sentence reads like the text that the model was trained on.</p>
+    <p>Some predictions stop at 50%. In these sentences, “bank” is followed once by “is” and once by a period. A model that sees only “bank” can’t know which. Choose <strong>Everything so far</strong> and train again. “The river bank” and “the bank” are now different contexts, so both become clear. This access to the rest of the context is what <a href="https://chermesant.github.io/AC_Tutorials_Attention/#learned" target="_blank" rel="noopener">Attention</a> provides. “The river” stays at 50%, and rightly so, because both continuations are in the text.</p>
+    <p>Our model is only a table, with a separate row for each context, so it knows nothing about a context that it hasn’t seen. A decoder uses the same weights for every context, and what it learns from one sentence helps with others. Backpropagation carries the slopes from the output layer all the way back to the embedding table <i>E</i>, and every parameter gets its update:</p>
+    <div class="formula"><math display="block" aria-label="The new theta equals the old theta minus eta times the gradient g"><msub><mi>θ</mi><mtext>new</mtext></msub><mo>=</mo><mi>θ</mi><mo>−</mo><mi>η</mi><mi>g</mi></math></div>
+    <p>where the gradient <i>g</i> now holds one slope for each parameter. Computing it on all the text before every step would take far too long, so we use a small batch of text at a time, a <dfn>mini-batch</dfn>. The estimate is rough but cheap, and the method is called <dfn>stochastic gradient descent</dfn>. One pass through all the text is an <dfn>epoch</dfn>. Most language models use a refined optimizer such as Adam, which adapts the step size for each parameter <a class="cite" href="#ref-adam">(Kingma and Ba, 2015)</a>.</p>
+    <p>During training, the decoder reads the real text, not its own guesses. A <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/#decoder" target="_blank" rel="noopener">causal mask</a> hides everything after each position, so it can make all its predictions at once without seeing the answers <a class="cite" href="#ref-transformer">(Vaswani et al., 2017)</a>.</p>
+    <p>A pretrained model knows how to continue a text. <a href="#tuning">If we ask it a question, will it answer?</a></p>
+  </div>
+  <div class="lab">
+    <h3>A tiny model reads three sentences</h3>
+    <p class="hint">Under each word is the probability that the model gave it. Click a word to look more closely.</p>
+    <div class="row"><span class="try">The model sees</span><div class="choice" id="reading" role="group" aria-label="What the model sees"><button>The current token</button><button>Everything so far</button></div></div>
+    <div class="corpus" id="corpus"></div>
+    <div class="pair">
+      <div><svg class="plot live" id="table" role="img" aria-label="Table of probabilities: one row for each context, one column for each possible next token"><g></g></svg></div>
+      <div><svg class="plot live" id="surprise" role="img" aria-label="The loss as a function of the probability given to the right token, with a dot for each of the ten predictions"><g></g></svg></div>
     </div>
-  </details>
-  <details id="validation">
-    <summary><span class="index">07</span><span class="topic">When should we stop training?</span><span class="subtle">Generalization, validation and overfitting</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>Back on Park Lane, we have a new question. All four walks in our training diary took more than 20 minutes. How confident should we be that tomorrow’s walk will too?</p>
-        <p>Without information about weather or traffic, our model gives the same probability <i>p</i> of “Yes” every morning. We set aside four <em>other</em> walks as a <dfn>validation set</dfn>. Three took more than 20 minutes and one didn’t.</p>
-        <p>All four training answers are “Yes”, so the average cross-entropy loss is −ln <i>p</i>. The one “No” in the validation set contributes −ln(1 − <i>p</i>), giving us</p>
-        <p class="eq"><i>L</i><sub>val</sub> = −[3 ln <i>p</i> + ln(1 − <i>p</i>)] / 4.</p>
-        <p>Select <strong>Play</strong>. At first both losses fall. Then the training loss keeps falling while the validation loss rises. Why? As <i>p</i> approaches 1, the penalty for that single “No” grows sharply. The diverging curves are a sign of <dfn>overfitting</dfn>.</p>
-        <p>We save the model after each update. The validation loss is lowest at <span class="math"><i>p</i> = 3/4</span>, the fraction of “Yes” answers in that set. But no update lands exactly on 75%. Select <strong>Best validation loss</strong>. The best saved model, or <dfn>checkpoint</dfn>, is the one from step 3, at about 76.3%.</p>
-        <p>Stopping when validation loss no longer improves and restoring the best checkpoint is called <dfn>early stopping</dfn> <a class="cite" href="#ref-general">(Goodfellow et al., 2016, §7.8)</a>. We’ve used the validation set to choose the model, so we need a separate <dfn>test set</dfn> to assess <dfn>generalization</dfn>: how well the model predicts outcomes on fresh examples.</p>
+    <output id="textNote"></output>
+    <div class="row"><button class="primary" id="stepText">One step</button><button class="play" id="playText">Play</button><button class="plain" id="resetText">Reset</button><button id="writeText">Write a sentence</button></div>
+    <ul class="written" id="written" aria-live="polite"></ul>
+  </div>
+</div>
+</details>
+
+<details id="tuning">
+<summary><span class="index">05</span><span class="topic">Fine-tuning a pretrained model</span><span class="subtle">Learning from demonstrations</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>Ask a pretrained model “I arrive at 09:03. Is that at least five minutes before the 09:05 train?” and it may carry on with another question: “What if I arrive at 09:04?” As a continuation, that’s perfectly good. But we wanted “No”.</p>
+    <p>So we show it what we want. We write <dfn>demonstrations</dfn>, questions paired with good answers, and carry on training with the same cross-entropy loss. This is <dfn>supervised fine-tuning</dfn>, or SFT. The question is there for the model to read, and the loss usually looks only at the tokens of the answer <a class="cite" href="#ref-completion">(Hugging Face)</a>.</p>
+    <p>Let’s shrink the task to one question, “I arrive at this time. Is that early enough?”, and two answers. Take an arrival <i>s</i>, measured in units of ten minutes after 09:00. The model computes a score, <span class="nowrap"><i>z</i> = <i>b</i> + <i>ws</i>,</span> and turns it into the probability of “No” with the <dfn>sigmoid</dfn> function, which does for two answers what softmax does for many:</p>
+    <div class="formula"><math display="block" aria-label="p equals 1 over 1 plus e to the minus z"><mi>p</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>+</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>z</mi></mrow></msup></mrow></mfrac></math></div>
+    <p>Train on <strong>Late arrivals only</strong>. All three demonstrations say “No”, and the loss drops almost to zero. Now ask about 08:58. The model says “No” again, although 08:58 is early enough. It hasn’t failed to learn. It has learned exactly what we showed it: the answer is always “No”.</p>
+    <p>With examples on <strong>Both sides</strong> of the deadline, it learns that the time matters. Examples <strong>Near the deadline</strong> teach it where the answer changes. They’re harder to fit, so the loss ends up higher than before, yet now every answer is right. Ask about a time of your own and add it as a demonstration. A few well-chosen examples can teach more than many similar ones.</p>
+    <p>Fine-tuning can update every parameter of the model, but that takes a lot of memory. <dfn>LoRA</dfn>, or low-rank adaptation, freezes each large matrix <i>W</i> and learns a small correction to it, the product of a tall, thin matrix <i>B</i> and a short, wide matrix <i>A</i> <a class="cite" href="#ref-lora">(Hu et al., 2022)</a>. If <i>W</i> has 4,096 rows and 4,096 columns, a correction of rank 8 has 65,536 numbers to train instead of 16.8 million, about 0.4%. Choose <strong>What LoRA changes</strong> to see how so few numbers can adjust the whole matrix.</p>
+    <p>None of this is the same as writing a <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/#prompts" target="_blank" rel="noopener">better prompt</a>. A prompt changes what the model reads, for one conversation. Fine-tuning changes the model itself.</p>
+    <p>Someone had to write every one of these answers. Many answers are much easier to check than to write. <a href="#reinforcement">Can the model learn from the check alone?</a></p>
+  </div>
+  <div class="lab">
+    <h3 id="tuningTitle"></h3>
+    <div class="row"><div class="choice" id="tuningMode" role="group" aria-label="What to show"><button>Learning from examples</button><button>What LoRA changes</button></div></div>
+    <div class="pane" id="demoPane">
+      <div class="row"><span class="try">Train on</span><div class="choice" id="sets" role="group" aria-label="Demonstrations"><button>Late arrivals only</button><button>Both sides</button><button>Near the deadline</button></div></div>
+      <div class="ask">
+        <p>I arrive at <strong id="askTime"></strong>. Is that early enough?</p><p id="askReply"></p>
+        <span class="subtle">The model reads the question.</span><span class="subtle">The loss scores the answer.</span>
       </div>
-      <div class="lab">
-        <h3>Which checkpoint would you keep?</h3>
-        <div class="spread note"><strong class="accent">Solid · training loss</strong><strong>Dashed · validation loss</strong></div>
-        <svg class="plot" viewBox="0 0 360 192" role="img" aria-label="Training and validation cross-entropy over 24 gradient steps">
-          <path class="axis" d="M36 12V154H338"/>
-          <text x="17" y="20">1</text><text x="17" y="158">0</text><text x="36" y="174">0</text><text x="187" y="174">Step 12</text><text x="338" y="174">24</text>
-          <path id="trainLine" class="curve"/><path id="valLine" class="dash" style="stroke:var(--cp-text);stroke-width:2"/>
-          <circle class="dot motion" id="trainDot" r="5"/><circle id="valDot" class="motion" style="fill:var(--cp-text)" r="4"/>
-        </svg>
-        <label>Checkpoint <strong id="epoch"></strong><input type="range" min="0" max="24" id="checkpoint" value="0"></label>
-        <div class="row"><button id="valPlay" class="primary">Play</button><button id="best">Best validation loss</button><button id="valReset">Reset</button></div>
-        <output id="valNote"></output>
-        <p class="note">We use the sigmoid from section 5, this time for “Yes”. The score starts at 0, so <i>p</i> = 0.5. With a learning rate of 1, we subtract the training gradient <i>p</i> − 1 at each step. The validation examples never enter that calculation.</p>
-      </div>
+      <div><svg class="plot live sideways" id="yesno" role="img" aria-label="The probability of answering No for every arrival time, with the demonstrations as dots and the model’s 25 answers below"><g></g></svg></div>
+      <output id="demoNote"></output>
+      <label>Ask about <strong id="askValue"></strong><input type="range" id="askRange" min="-12" max="12" step="1"></label>
+      <div class="row"><button class="play primary" id="playDemo">Play</button><button id="addDemo"></button><button class="plain" id="resetDemo">Reset</button></div>
     </div>
-  </details>
-  <details id="conclusion">
-    <summary><span class="index">08</span><span class="topic">Conclusion</span><span class="subtle">What changes, and what tells it to change?</span></summary>
-    <div class="lesson">
-      <div class="prose">
-        <p>Our first update moved the predicted arrival time from 08:58 to 09:00:30. That was enough to change our decision about when to leave. How do we judge an update when the model has billions of weights instead of one?</p>
-        <ul>
-          <li><strong>What are we trying to predict?</strong> We used <a href="#supervised">squared error</a> for walking times and <a href="#pretraining">cross-entropy</a> for tokens. The text supplied the next token during pretraining. A demonstration supplied the desired reply during <a href="#tuning">supervised fine-tuning</a>.</li>
-          <li><strong>How do the weights change?</strong> <a href="#backprop">Backpropagation</a> computes the gradient. An optimizer such as <a href="#descent">gradient descent</a> uses it to update the weights. During ordinary inference, the weights stay fixed.</li>
-          <li><strong>What earns a reward?</strong> In <a href="#reinforcement">reinforcement learning</a>, a grader that checks only the verdict can reward a wrong calculation. A higher reward needn’t mean a better answer.</li>
-          <li><strong>Will it work tomorrow?</strong> Use <a href="#validation">validation data</a> to choose a checkpoint and fresh test data to assess it.</li>
-        </ul>
-        <p>And if Mill Road floods tomorrow? Training on yesterday’s journeys can help us predict how long a walk will take. It can’t confirm that the road is open. For that, we still need the <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/#tools">live road notice from Tutorial 3</a>.</p>
-      </div>
-      <div class="lab">
-        <div class="spread"><strong id="progress"></strong><button id="restart">Start over</button></div>
-        <h3 id="problem" tabindex="-1"></h3><div class="bars" id="answers"></div>
-        <output id="feedback"></output>
-        <div><button class="primary" id="advance">Next problem</button></div>
-      </div>
+    <div class="pane" id="loraPane" hidden>
+      <p class="hint">Click a cell of the correction, or use the arrow keys, to see which trained numbers it comes from.</p>
+      <div><svg class="plot live" id="lora" tabindex="0" role="application" aria-label="A frozen matrix W, plus the product of a thin matrix B and a wide matrix A, equals the adjusted matrix. Use the arrow keys to choose a cell."><g></g></svg></div>
+      <output id="rankNote"></output>
+      <label>Rank <strong id="rankValue"></strong><input type="range" id="rankRange" min="1" max="4" step="1"></label>
     </div>
-  </details>
-  <details id="references">
-    <summary><span class="index">09</span><span class="topic">References</span><span class="subtle">Original papers and further reading</span></summary>
+  </div>
+</div>
+</details>
+
+<details id="reinforcement">
+<summary><span class="index">06</span><span class="topic">Reinforcement learning</span><span class="subtle">Learning from the consequences of a choice</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>It takes a while to finish a jigsaw puzzle, but only a glance to see that it’s right. If checking is so much easier, let the model do the puzzle and we’ll do the checking.</p>
+    <p>This is <dfn>reinforcement learning</dfn>, or RL. The model tries an answer, a <dfn>grader</dfn> gives it a <dfn>reward</dfn>, and training makes the rewarded answers more likely. Nobody has to write the right answer. In RL, the model’s probabilities are called its <dfn>policy</dfn>, and each answer it tries is an <dfn>action</dfn>.</p>
+    <p>We leave at 08:40, and Park Lane takes 23 minutes. When do we arrive, and is that in time? The model has three possible replies, like the ones we graded in <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/#training" target="_blank" rel="noopener">Tutorial&nbsp;3</a>, and at first they’re equally likely. The average reward we can expect is</p>
+    <div class="formula"><math display="block" aria-label="J equals the sum over j of p j times r j"><mi>J</mi><mo>=</mo><munder><mo>∑</mo><mi>j</mi></munder><msub><mi>p</mi><mi>j</mi></msub><msub><mi>r</mi><mi>j</mi></msub></math></div>
+    <p>where <i>p</i><sub><i>j</i></sub> is the probability of reply <i>j</i> and <i>r</i><sub><i>j</i></sub> is its reward. A loss should go down, but a reward should go up, so this time we walk uphill: we add the slope instead of subtracting it. For the score <i>z</i><sub><i>j</i></sub> behind each probability, the slope is</p>
+    <div class="formula"><math display="block" aria-label="The slope of J with respect to z j equals p j times the difference between r j and J"><mfrac><mrow><mo>∂</mo><mi>J</mi></mrow><mrow><mo>∂</mo><msub><mi>z</mi><mi>j</mi></msub></mrow></mfrac><mo>=</mo><msub><mi>p</mi><mi>j</mi></msub><mspace width=".15em"/><mo stretchy="false">(</mo><msub><mi>r</mi><mi>j</mi></msub><mo>−</mo><mi>J</mi><mo stretchy="false">)</mo></math></div>
+    <p>A reply that does better than the average is pushed up, and one that does worse is pushed down. This is a <dfn>policy gradient</dfn>.</p>
+    <p>Start with <strong>Verdict only</strong>, a grader that rewards any reply ending in “No”, and press <strong>Play</strong>. The reward climbs toward its maximum, but only about half of the answers are fully correct. The grader can’t tell a right answer from a wrong sum with a lucky ending, so the model has no reason to prefer the right one. Earning a high reward without doing what we meant is called <dfn>reward hacking</dfn> <a class="cite" href="#ref-hacking">(Amodei et al., 2016)</a>. Now switch to <strong>Time and verdict</strong> and press <strong>Play</strong> again. Only the right reply is rewarded, and the model learns to prefer it.</p>
+    <p>A language model can’t try every possible reply, so it samples a few. Choose <strong>One sample</strong>, and the progress becomes jerky. Some steps go the wrong way, but on average they point uphill <a class="cite" href="#ref-policy">(Williams, 1992)</a>.</p>
+    <p>If a program can check the answer, its verdict can be the reward. If it’s a matter of taste, such as which of two summaries reads better, people compare replies, and a <dfn>reward model</dfn> learns to predict their preferences. InstructGPT went through all three stages: pretraining, then demonstrations, then RL with a reward model <a class="cite" href="#ref-sft">(Ouyang et al., 2022)</a>.</p>
+    <p>Whatever the stage, the model has been improving on questions that it has already seen. <a href="#validation">Will it do as well on a new one?</a></p>
+  </div>
+  <div class="lab">
+    <h3>Reward the answer</h3>
+    <p class="hint" id="policyHint"></p>
+    <div class="spread">
+      <div class="row"><span class="try">Grade</span><div class="choice" id="grader" role="group" aria-label="What the grader checks"><button>Verdict only</button><button>Time and verdict</button></div></div>
+      <div class="row"><span class="try">Learn from</span><div class="choice" id="sampling" role="group" aria-label="What each step learns from"><button>Every answer</button><button>One sample</button></div></div>
+    </div>
+    <div><svg class="plot live" id="replies" role="img" aria-label="Three possible replies, with their probabilities and rewards"><g></g></svg></div>
+    <div><svg class="plot live" id="rewards" role="img" aria-label="Average reward and share of fully correct answers after each update"><g></g></svg></div>
+    <p class="key"><span>Average reward, <i>J</i></span><span class="other">Fully correct answers</span></p>
+    <output id="policyNote"></output>
+    <div class="row"><button class="primary" id="stepPolicy">One step</button><button class="play" id="playPolicy">Play</button><button class="plain" id="resetPolicy">Reset</button></div>
+  </div>
+</div>
+</details>
+
+<details id="validation">
+<summary><span class="index">07</span><span class="topic">When should we stop training?</span><span class="subtle">Generalization, validation and overfitting</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>You could pass last year’s exam by memorizing last year’s answers. How would anyone find out? They’d give you this year’s paper.</p>
+    <p>The same goes for a model. Here we use the distance of a walk to predict how long it takes, with a very flexible curve and only eight walks to learn from. We keep eight more walks aside, the <dfn>validation set</dfn>. We measure the loss on them, but we never train on them.</p>
+    <p>Press <strong>Play</strong>. At first both losses fall, because the curve is learning the trend: longer walks take longer. Then it starts to bend toward individual walks. One was quick because every light was green, and another was slow because of a loose shoelace. Neither tells us anything about the next walk of that length. The training loss keeps falling, but the validation loss starts to rise. This is <dfn>overfitting</dfn>.</p>
+    <p>Press <strong>Best checkpoint</strong> to go back to the lowest validation loss. Stopping there is called <dfn>early stopping</dfn> <a class="cite" href="#ref-general">(Goodfellow et al., 2016, §7.8)</a>. Another remedy is more data. Choose <strong>24 walks</strong> to train again from the start: with so many points to satisfy, the curve can no longer bend toward each of them.</p>
+    <p>Our tiny language model had the same problem. Once it could see everything so far, almost every sentence it wrote was a copy of one that it had read. Doing well on new examples is called <dfn>generalization</dfn>, and it’s the whole point of training.</p>
+    <p>There’s one more catch. We chose the checkpoint because its validation loss was the lowest, so that number is likely to flatter it. For the final measurement we need a third set, the <dfn>test set</dfn>, which is used once. With language models, we also have to check that the test questions weren’t in the training text. GPT-3’s authors found many that were, and measured how much difference it made <a class="cite" href="#ref-gpt">(Brown et al., 2020, §4)</a>.</p>
+    <p>That’s the whole journey, from one wrong guess to a model that we can trust with a new question. <a href="#conclusion">What should we take away?</a></p>
+  </div>
+  <div class="lab">
+    <h3>Learn the trend or the accidents</h3>
+    <p class="hint">Press Play, or drag across the loss chart to move through training.</p>
+    <div class="row"><span class="try">Train on</span><div class="choice" id="amount" role="group" aria-label="Number of training walks"><button>8 walks</button><button>24 walks</button></div></div>
+    <div class="pair">
+      <div><svg class="plot live" id="fit" role="img" aria-label="Walking time against distance, with the model’s curve, the training walks and the validation walks"><g></g></svg></div>
+      <div><svg class="plot live sideways" id="losses" role="img" aria-label="Training loss and validation loss against the number of steps"><g></g></svg></div>
+    </div>
+    <p class="key"><span class="dots">Training walks</span><span class="rings">Validation walks</span><span>Model</span></p>
+    <output id="fitNote"></output>
+    <label>Training steps: <strong id="checkpointValue"></strong><input type="range" id="checkpoint" min="0" step="1"></label>
+    <div class="row"><button class="play primary" id="playFit">Play</button><button id="bestFit">Best checkpoint</button><button class="plain" id="resetFit">Reset</button></div>
+    <p class="note">The walks were made up to show overfitting clearly. Each takes 1 minute plus 11 for every kilometer, give or take about 3 at random, so even a perfect model would typically be 3 minutes off.</p>
+  </div>
+</div>
+</details>
+
+<details id="conclusion">
+<summary><span class="index">08</span><span class="topic">Conclusion</span><span class="subtle">What changes, and what tells it to change?</span></summary>
+<div class="lesson">
+  <div class="prose">
+    <p>Our first step moved one number from 18 to 20.5. Training a language model repeats that step for billions of numbers, over and over again.</p>
+    <p>What tells the numbers to move depends on the stage:</p>
+    <table>
+      <thead><tr><th scope="col">Stage</th><th scope="col">What it learns from</th><th scope="col">What it changes</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#pretraining">Pretraining</a></td><td>The next token, at every position of a huge text</td><td>All the parameters</td></tr>
+        <tr><td><a href="#tuning">Supervised fine-tuning</a></td><td>Answers that someone wrote</td><td>All the parameters, or a small correction</td></tr>
+        <tr><td><a href="#reinforcement">Reinforcement learning</a></td><td>Rewards for its own answers</td><td>All the parameters, or a small correction</td></tr>
+        <tr><td>Prompting</td><td>Nothing: there’s no training</td><td>Only the text that the model reads</td></tr>
+      </tbody>
+    </table>
+    <p><strong>What we learned.</strong></p>
+    <ul>
+      <li><strong><em>The loss says what we want.</em></strong> Change it and the best answer changes too, for example from the mean to the median (<a href="#supervised">section&nbsp;1</a>).</li>
+      <li><strong><em>The gradient says which way to go.</em></strong> The learning rate says how far, and where we start can decide where we finish (<a href="#descent">section&nbsp;2</a>). Backpropagation finds every slope in one backward pass (<a href="#backprop">section&nbsp;3</a>).</li>
+      <li><strong><em>A model learns what we show it, gaps included.</em></strong> Three late arrivals taught it to say “No” to everything (<a href="#tuning">section&nbsp;5</a>). A careless grader rewarded a wrong sum (<a href="#reinforcement">section&nbsp;6</a>).</li>
+      <li><strong><em>Only new examples tell us what it has learned.</em></strong> A training loss close to zero can mean that it has memorized the accidents along with the trend (<a href="#validation">section&nbsp;7</a>).</li>
+    </ul>
+    <p>Looking back over the series, <a href="https://chermesant.github.io/AC_Tutorials_Attention/" target="_blank" rel="noopener">Tutorial&nbsp;1</a> showed how Attention lets tokens share information. <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/" target="_blank" rel="noopener">Tutorial&nbsp;2</a> built encoders and decoders from it, and <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/" target="_blank" rel="noopener">Tutorial&nbsp;3</a> gave the decoder time to think and tools to act with. The weights behind all of them came from the training that we’ve seen here.</p>
+    <p>One last question. Mill Road is flooded this morning. Could training have told the model? No. It can only learn from what has already happened. For this morning’s news, it still needs the <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/#tools" target="_blank" rel="noopener">live road notice</a> from Tutorial&nbsp;3.</p>
+  </div>
+  <div class="lab">
+    <div class="spread"><strong id="progress"></strong><button class="plain" id="restart">Start over</button></div>
+    <h3 id="problem" tabindex="-1"></h3>
+    <div id="answers"></div>
+    <output id="feedback"></output>
+    <div class="row"><button class="primary" id="advance"></button></div>
+  </div>
+</div>
+</details>
+
+<details id="references">
+<summary><span class="index">09</span><span class="topic">References</span><span class="subtle">Original papers and further reading</span></summary>
+<div class="lesson">
+  <div class="prose">
     <ol class="refs">
-      <li id="ref-general">Goodfellow, I., Bengio, Y. &amp; Courville, A. (2016). <a href="https://www.deeplearningbook.org/">Deep Learning.</a> MIT Press. See <a href="https://www.deeplearningbook.org/contents/numerical.html">§4.3 on gradients</a>, <a href="https://www.deeplearningbook.org/contents/ml.html">§§5.2–5.3 on generalization and validation</a> and <a href="https://www.deeplearningbook.org/contents/regularization.html">§7.8 on early stopping</a>.</li>
-      <li id="ref-back">Rumelhart, D. E., Hinton, G. E. &amp; Williams, R. J. (1986). <a href="https://doi.org/10.1038/323533a0">Learning representations by back-propagating errors.</a> Nature 323, 533–536. How errors propagate through layers of learned features.</li>
-      <li id="ref-transformer">Vaswani, A. et al. (2017). <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need.</a> NeurIPS. Section 3.1 explains the decoder mask and shifted outputs.</li>
-      <li id="ref-gpt">Brown, T. B. et al. (2020). <a href="https://arxiv.org/abs/2005.14165">Language Models are Few-Shot Learners.</a> NeurIPS. Autoregressive pretraining and examples supplied at inference time.</li>
-      <li id="ref-adam">Kingma, D. P. &amp; Ba, J. (2015). <a href="https://arxiv.org/abs/1412.6980">Adam: A Method for Stochastic Optimization.</a> ICLR. How moving averages of gradients and squared gradients shape each update.</li>
-      <li id="ref-sft">Ouyang, L. et al. (2022). <a href="https://arxiv.org/abs/2203.02155">Training language models to follow instructions with human feedback.</a> NeurIPS. Demonstrations, preference comparisons and reinforcement learning.</li>
-      <li id="ref-completion">Hugging Face. <a href="https://huggingface.co/docs/trl/en/sft_trainer#train-on-completion-only">SFT Trainer: Train on completion only.</a> TRL documentation. How to use prompt tokens as context while computing the loss only on the response.</li>
-      <li id="ref-lora">Hu, E. J. et al. (2022). <a href="https://arxiv.org/abs/2106.09685">LoRA: Low-Rank Adaptation of Large Language Models.</a> ICLR. How to learn an update without changing the original weights.</li>
-      <li id="ref-policy">Williams, R. J. (1992). <a href="https://doi.org/10.1007/BF00992696">Simple statistical gradient-following algorithms for connectionist reinforcement learning.</a> Machine Learning 8, 229–256. The REINFORCE family of sampled policy-gradient algorithms.</li>
+      <li id="ref-general">Goodfellow, I., Bengio, Y. and Courville, A. (2016). <cite>Deep learning.</cite> MIT Press. <a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">deeplearningbook.org</a><span class="note">See <a href="https://www.deeplearningbook.org/contents/numerical.html" target="_blank" rel="noopener">section&nbsp;4.3</a> on gradient descent, <a href="https://www.deeplearningbook.org/contents/ml.html" target="_blank" rel="noopener">sections&nbsp;5.2 and 5.3</a> on overfitting and validation, and <a href="https://www.deeplearningbook.org/contents/regularization.html" target="_blank" rel="noopener">section&nbsp;7.8</a> on early stopping.</span></li>
+      <li id="ref-back">Rumelhart, D. E., Hinton, G. E. and Williams, R. J. (1986). <cite>Learning representations by back-propagating errors.</cite> Nature 323, 533–536. <a href="https://doi.org/10.1038/323533a0" target="_blank" rel="noopener">doi:10.1038/323533a0</a><span class="note">Shows how errors sent back through a network can teach its inner layers useful features.</span></li>
+      <li id="ref-transformer">Vaswani, A., Shazeer, N., Parmar, N., et al. (2017). <cite>Attention is all you need.</cite> NeurIPS. <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">arXiv:1706.03762</a><span class="note">Section&nbsp;3.1 explains how the decoder’s mask hides later positions during training.</span></li>
+      <li id="ref-gpt">Brown, T. B., Mann, B., Ryder, N., et al. (2020). <cite>Language models are few-shot learners.</cite> NeurIPS. <a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">arXiv:2005.14165</a><span class="note">Introduces GPT-3 and its 175 billion parameters. Section&nbsp;4 looks for test questions that appear in the training text.</span></li>
+      <li id="ref-adam">Kingma, D. P. and Ba, J. (2015). <cite>Adam: A method for stochastic optimization.</cite> ICLR. <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">arXiv:1412.6980</a><span class="note">Uses running averages of the gradients and of their squares to set the size of each parameter’s step.</span></li>
+      <li id="ref-completion">Hugging Face. <cite>SFT Trainer: Train on completion only.</cite> <a href="https://huggingface.co/docs/trl/en/sft_trainer#train-on-completion-only" target="_blank" rel="noopener">TRL documentation</a><span class="note">Explains how to compute the loss on the answer while the model still reads the question.</span></li>
+      <li id="ref-lora">Hu, E. J., Shen, Y., Wallis, P., et al. (2022). <cite>LoRA: Low-rank adaptation of large language models.</cite> ICLR. <a href="https://arxiv.org/abs/2106.09685" target="_blank" rel="noopener">arXiv:2106.09685</a><span class="note">Freezes the original weights and trains a small, low-rank correction to them.</span></li>
+      <li id="ref-hacking">Amodei, D., Olah, C., Steinhardt, J., Christiano, P., Schulman, J. and Mané, D. (2016). <cite>Concrete problems in AI safety.</cite> <a href="https://arxiv.org/abs/1606.06565" target="_blank" rel="noopener">arXiv:1606.06565</a><span class="note">Section&nbsp;4 describes how a system can earn its reward without doing what its designers wanted.</span></li>
+      <li id="ref-policy">Williams, R. J. (1992). <cite>Simple statistical gradient-following algorithms for connectionist reinforcement learning.</cite> Machine Learning 8, 229–256. <a href="https://doi.org/10.1007/BF00992696" target="_blank" rel="noopener">doi:10.1007/BF00992696</a><span class="note">Introduces the REINFORCE algorithms, which learn from sampled actions and their rewards.</span></li>
+      <li id="ref-sft">Ouyang, L., Wu, J., Jiang, X., et al. (2022). <cite>Training language models to follow instructions with human feedback.</cite> NeurIPS. <a href="https://arxiv.org/abs/2203.02155" target="_blank" rel="noopener">arXiv:2203.02155</a><span class="note">Trains InstructGPT with demonstrations, then with a reward model built from people’s comparisons.</span></li>
     </ol>
-  </details>
-  <footer><a href="#top">Back to top ↑</a></footer>
+  </div>
+</div>
+</details>
 </main>
+<footer class="subtle"><a href="#top">Top</a></footer>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const text = (id, value) => { $(id).textContent = value; };
-const fmt = (n, places = 2) => String(+n.toFixed(places));
-const percent = p => `${fmt(100 * p, 1)}%`;
-const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+const sum = list => list.reduce((a, b) => a + b, 0);
+const mean = list => sum(list) / list.length;
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const sigmoid = z => 1 / (1 + Math.exp(-z));
-const clock = minutes => {
-  const seconds = Math.round(60 * minutes);
-  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .slice(0, seconds % 60 ? 3 : 2).map(n => String(n).padStart(2, '0')).join(':');
-};
-function choose(id, initial, update) {
-  const buttons = [...$(id).children];
-  function select(index) {
-    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
-    update(index);
+function softmax(scores) {
+  const top = Math.max(...scores), raised = scores.map(z => Math.exp(z - top)), total = sum(raised);
+  return raised.map(v => v / total);
+}
+
+/* Numbers as text. */
+const num = (n, places = 2) => String(Number(n.toFixed(places)) || 0).replace('-', '−');
+const signed = (n, places = 2) => (Number(n.toFixed(places)) > 0 ? '+' : '') + num(n, places);
+const inBrackets = (n, places = 2) => n < 0 ? `(${num(n, places)})` : num(n, places);
+const percent = (p, places = 0) => `${(100 * p).toFixed(places)}%`;
+const pad = n => String(n).padStart(2, '0');
+function clock(minutes) {
+  const seconds = Math.round(minutes * 60), s = seconds % 60;
+  return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}${s ? `:${pad(s)}` : ''}`;
+}
+
+/* Pieces of SVG. */
+const V = name => `<tspan class="v">${name}</tspan>`;
+const path = (d, look, more = '') => `<path class="${look}" d="${d}" ${more}/>`;
+const dot = (x, y, r, look) => `<circle class="${look}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`;
+const text = (x, y, words, look = '', anchor = 'middle') =>
+  `<text class="${look}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}">${words}</text>`;
+const trace = points => points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+const sample = (from, to, count, point) => Array.from({length: count + 1}, (_, i) => point(from + (to - from) * i / count));
+function arrow(x1, y1, x2, y2, look, size = 7) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const wing = turn => `${(x2 - size * Math.cos(angle + turn)).toFixed(1)} ${(y2 - size * Math.sin(angle + turn)).toFixed(1)}`;
+  return path(`M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}M${wing(.5)}L${x2.toFixed(1)} ${y2.toFixed(1)}L${wing(-.5)}`, look);
+}
+
+/* Draws an SVG at its real size in pixels, so the text stays readable at every width.
+   Small changes in width, such as a scrollbar appearing, only scale the drawing. */
+function figure(id, draw) {
+  const svg = $(id);
+  let width = 0;
+  function paint() {
+    if (!width) return;
+    const {height, art} = draw(width);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.querySelector('g').innerHTML = art;
   }
-  buttons.forEach((button, i) => button.onclick = () => select(i));
-  select(initial);
+  new ResizeObserver(([entry]) => {
+    const next = Math.round(entry.contentRect.width);
+    if (!next || Math.abs(next - width) < 17) return;
+    width = next;
+    paint();
+  }).observe(svg.parentElement);
+  return paint;
 }
-function slider(id, update) {
-  const read = () => update($(id).valueAsNumber);
-  $(id).oninput = read;
-  read();
-}
-function bars(id, count) {
-  const rows = Array.from({length: count}, () => {
-    const row = document.createElement('div');
-    row.innerHTML = '<div class="spread"><span></span><strong></strong></div><div class="track" aria-hidden="true"><div class="fill"></div></div>';
-    $(id).append(row);
-    return row;
-  });
-  return (i, label, value, fraction) => {
-    rows[i].querySelector('span').textContent = label;
-    rows[i].querySelector('strong').textContent = value;
-    rows[i].querySelector('.fill').style.transform = `scaleX(${fraction})`;
+
+/* Follows the pointer across an SVG. On a touch screen, a tap or a sideways swipe counts; a vertical swipe still scrolls. */
+function drag(id, move, grab = () => true) {
+  const svg = $(id);
+  let active = false;
+  const at = event => {
+    const box = svg.getBoundingClientRect(), view = svg.viewBox.baseVal;
+    return [(event.clientX - box.left) * view.width / box.width, (event.clientY - box.top) * view.height / box.height];
   };
+  svg.addEventListener('pointerdown', event => {
+    if (event.button || !event.isPrimary || !grab(event)) return;
+    active = true;
+    svg.setPointerCapture(event.pointerId);
+    svg.classList.add('dragging');
+    if (event.pointerType !== 'touch') move(...at(event));
+  });
+  svg.addEventListener('pointermove', event => active && move(...at(event)));
+  for (const type of ['pointerup', 'pointercancel']) svg.addEventListener(type, event => {
+    if (active && type === 'pointerup') move(...at(event));
+    active = false;
+    svg.classList.remove('dragging');
+  });
 }
-function player(id, advance, done, delay) {
-  const button = $(id);
-  let timer;
+
+/* Runs step(0…1), slowing down toward the end. Returns a function that cancels it. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function tween(duration, step, done = () => {}) {
+  if (!duration || calm.matches || document.hidden) {
+    step(1);
+    done();
+    return () => {};
+  }
+  let frame, start;
+  const tick = now => {
+    start ??= now;
+    const t = Math.min(1, (now - start) / duration);
+    step(1 - (1 - t) ** 3);
+    if (t < 1) frame = requestAnimationFrame(tick);
+    else done();
+  };
+  frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
+}
+
+/* Repeats a step until it's finished. Closing the section or leaving the page stops it. */
+function player(id, {step, finished, rewind = () => {}, delay}) {
+  const button = $(id), chapter = button.closest('details'), lab = button.closest('.lab');
+  const plays = button.classList.contains('play');
+  let timer = 0;
   function stop() {
-    clearInterval(timer);
-    timer = null;
-    button.textContent = 'Play';
+    clearTimeout(timer);
+    timer = 0;
+    lab.removeAttribute('aria-busy');
+    if (plays) button.textContent = 'Play';
   }
-  button.onclick = () => {
-    if (timer) return stop();
-    button.textContent = 'Pause';
-    const tick = () => {
-      advance();
-      if (done()) stop();
-    };
-    timer = setInterval(tick, delay);
+  function tick() {
+    step();
+    if (finished()) stop();
+    else timer = setTimeout(tick, typeof delay === 'function' ? delay() : delay);
+  }
+  function play() {
+    stop();
+    if (finished()) rewind();
+    lab.setAttribute('aria-busy', 'true');
+    if (plays) button.textContent = 'Pause';
     tick();
+  }
+  chapter.addEventListener('toggle', () => chapter.open || stop());
+  document.addEventListener('visibilitychange', () => document.hidden && stop());
+  return {play, stop, get running() { return timer !== 0; }};
+}
+
+/* A row of buttons where one is chosen. */
+function group(id, select, first = 0) {
+  const buttons = [...$(id).querySelectorAll('button')];
+  function choose(index, quiet = false) {
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+    if (!quiet) select(index);
+  }
+  buttons.forEach((button, i) => button.onclick = () => choose(i));
+  choose(first);
+  return choose;
+}
+
+/* Sections: all closed at first, unless the address names one. */
+const chapters = [...document.querySelectorAll('main > details')];
+function sync() {
+  $('expand').textContent = chapters.every(chapter => chapter.open) ? 'Collapse all' : 'Expand all';
+}
+$('expand').onclick = () => {
+  const open = !chapters.every(chapter => chapter.open);
+  chapters.forEach(chapter => chapter.open = open);
+  sync();
+};
+chapters.forEach(chapter => chapter.addEventListener('toggle', sync));
+function reveal(hash) {
+  const target = $(hash.slice(1)), chapter = target?.closest('details');
+  if (chapter) chapter.open = true;
+  return target;
+}
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (link) reveal(link.hash);
+});
+function jump() {
+  if (location.hash) reveal(location.hash)?.scrollIntoView();
+}
+window.addEventListener('hashchange', jump);
+window.addEventListener('pageshow', () => {
+  chapters.forEach(chapter => chapter.open = false);
+  sync();
+  jump();
+});
+
+/* Cover: the same walk, predicted and actual. */
+{
+  const actual = 23, last = 9, x = minutes => 88 + 14.56 * minutes;
+  const estimate = step => actual - 5 / 2 ** step;
+  let step = 0, cancel = () => {};
+  function span(minutes) {
+    const seconds = Math.round(minutes * 60), m = Math.floor(seconds / 60), s = seconds % 60;
+    return minutes * 60 < 1 ? 'under 1 s' : [m && `${m} min`, s && `${s} s`].filter(Boolean).join(' ');
+  }
+  function draw(w) {
+    const at = x(w).toFixed(1);
+    let art = `<rect class="wash" x="${at}" y="62" width="${(x(actual) - at).toFixed(1)}" height="100"/>
+      <path class="ink walked" d="M88 112C100 112 92 62 116 62H${at}"/>`;
+    for (let i = 0; i < step; i++) art += `<circle class="earlier" cx="${x(estimate(i)).toFixed(1)}" cy="62" r="4"/>`;
+    $('guess').innerHTML = art + `<circle class="guessed" cx="${at}" cy="62" r="6"/>
+      <text class="rose start" x="114" y="42">Predicted: ${span(w)}</text>
+      <text class="rose" x="${at}" y="42">${clock(520 + w)}</text>
+      <text class="rose big end halo" x="${(at - 13).toFixed(1)}" y="120">${span(actual - w)} error</text>`;
+  }
+  function go(next) {
+    const from = estimate(step), to = estimate(next);
+    cancel();
+    step = next;
+    cancel = tween(next ? 600 : 0, t => draw(from + (to - from) * t));
+    $('trainOnce').disabled = step === last;
+    $('caption').textContent = [
+      'If we leave at 08:40, the model expects us at 08:58. We arrive at 09:03, three minutes after our deadline.',
+      'One update moves the prediction halfway toward the real walk. It now says 09:00:30, so we know we must leave earlier.'
+    ][step] ?? (step < last ? `Each update halves the error. Now it’s ${span(actual - to)}.` : 'After nine updates, the error is less than a second.');
+  }
+  $('trainOnce').onclick = () => go(step + 1);
+  $('trainReset').onclick = () => go(0);
+  go(0);
+}
+
+/* 00. Predict, walk, compare, update. */
+{
+  const walks = [23, 22, 24, 23, 25, 21, 23, 24, 22, 23], end = 4 * walks.length - 1;
+  let learns = true, t = 0;
+  const estimates = () => walks.reduce((list, walk) => [...list, list.at(-1) + (learns ? (walk - list.at(-1)) / 2 : 0)], [18]);
+
+  const paint = figure('mornings', W => {
+    const height = 232, left = 30, top = 18, base = height - 26, wide = (W - left - 2) / 11;
+    const y = m => base - (m - 16.5) * (base - top) / 10, w = estimates(), day = Math.floor(t / 4), stage = t % 4;
+    let art = `<rect class="column" x="${(left + day * wide).toFixed(1)}" y="${top - 6}" width="${wide.toFixed(1)}" height="${base - top + 6}" rx="6"/>` + text(left - 7, 11, 'min', 'tick', 'end');
+    for (let m = 18; m <= 26; m += 2) art += path(`M${left} ${y(m)}H${W}`, 'grid') + text(left - 7, y(m) + 5, m, 'tick', 'end');
+    walks.forEach((walk, i) => {
+      const from = left + i * wide, to = from + wide, middle = (from + to) / 2;
+      art += text(middle, height - 7, i + 1, i === day ? 'label' : 'tick');
+      if (i > day) return;
+      if (i < day || stage > 1) art += path(`M${middle.toFixed(1)} ${y(w[i]).toFixed(1)}V${y(walk).toFixed(1)}`, 'miss');
+      art += path(`M${(from + 1).toFixed(1)} ${y(w[i]).toFixed(1)}H${(to - 1).toFixed(1)}`, 'curve');
+      if (i < day || stage > 0) art += dot(middle, y(walk), 5, 'data');
+      if (i < day || stage > 2) art += path(`M${to.toFixed(1)} ${y(w[i]).toFixed(1)}V${y(w[i + 1]).toFixed(1)}`, 'hop');
+      if (i === day && stage > 2) art += path(`M${(to + 1).toFixed(1)} ${y(w[i + 1]).toFixed(1)}h${(wide - 2).toFixed(1)}`, 'curve dashed');
+    });
+    return {height, art};
+  });
+
+  function show() {
+    const w = estimates(), day = Math.floor(t / 4), stage = t % 4, error = walks[day] - w[day], next = w[day + 1];
+    const cells = [
+      ['Predict', `${num(w[day], 1)} min`, 'before we go'],
+      ['Walk', `${walks[day]} min`, 'by the watch'],
+      ['Compare', `${num(Math.abs(error), 1)} min`, error > 0 ? 'too short' : 'too long'],
+      ['Update', `${num(next, 1)} min`, learns ? 'halfway' : 'no change']
+    ];
+    $('cycle').innerHTML = cells.map(([name, value, words], i) =>
+      `<li${i === stage ? ' class="now" aria-current="step"' : ''}>${name}<strong>${i > stage ? '?' : value}</strong>${i > stage ? '&nbsp;' : words}</li>`).join('');
+    const average = num(mean(walks.map((walk, i) => Math.abs(walk - w[i]))), 1), leave = m => clock(Math.floor(540 - m));
+    $('morningsNote').innerHTML = t === end
+      ? `After ten walks, the model says ${num(next, 1)} minutes, and its average error was <strong>${average} minutes</strong>. ${learns ? 'Compare that with a fixed <i>w</i>.' : 'It took part in every walk and learned nothing.'}`
+      : `<strong>Morning ${day + 1}.</strong> ` + [
+        day ? `The model expects ${num(w[day], 1)} minutes, so we leave at ${leave(w[day])}.` : 'The model has never seen Park Lane. It guesses 18 minutes, the same as Mill Road.',
+        `The walk takes ${walks[day]} minutes.`,
+        `The prediction was ${num(Math.abs(error), 1)} minutes ${error > 0 ? 'too short' : 'too long'}.`,
+        learns ? `<i>w</i> moves halfway to the real walk, from ${num(w[day], 1)} to ${num(next, 1)}. Tomorrow, leave by ${leave(next)}.` : `Nothing changes. Tomorrow the model will say ${num(next, 1)} again.`
+      ][stage];
+    $('nextMorning').disabled = t === end;
+    paint();
+  }
+  const forward = () => { t++; show(); };
+  const back = () => { t = 0; show(); };
+  const morning = player('nextMorning', {step: forward, finished: () => t % 4 === 3, delay: 480});
+  const all = player('playMornings', {step: forward, finished: () => t === end, rewind: back, delay: 230});
+  $('nextMorning').onclick = () => {
+    all.stop();
+    if (morning.running) t += 3 - t % 4;
+    morning.play();
   };
-  button.closest('details').addEventListener('toggle', event => {
-    if (!event.target.open) stop();
+  $('playMornings').onclick = () => {
+    morning.stop();
+    if (all.running) all.stop();
+    else all.play();
+  };
+  $('resetMornings').onclick = () => { morning.stop(); all.stop(); back(); };
+  group('habit', index => {
+    learns = index === 0;
+    show();
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-  return stop;
-}
-function move(id, x, y) {
-  $(id).style.transform = `translate(${x}px,${y}px)`;
-}
-function path(id, points) {
-  $(id).setAttribute('d', 'M' + points.map(point => point.join(' ')).join(' L'));
 }
 
-let walk = 18;
-function drawWalk() {
-  move('walker', 30 + 10 * walk, 0);
-  $('walkLine').style.transform = `translateX(30px) scaleX(${walk})`;
-  text('prediction', `Prediction · ${clock(520 + walk)}`);
-  text('coverNote', `Estimate: ${fmt(walk, 3)} min. ${walk >= 22.99 ? 'Within one second of the observed time.' : `Underestimate: ${fmt(23 - walk, 3)} min.`}`);
-  $('coverStep').disabled = walk >= 22.99;
-}
-$('coverStep').onclick = () => { walk -= .5 * (walk - 23); drawWalk(); };
-$('coverReset').onclick = () => { walk = 18; drawWalk(); };
-drawWalk();
-let departure;
-function infer() {
-  const w = $('estimate').valueAsNumber;
-  text('minutes', `${w} min`);
-  text('leave', clock(departure));
-  text('duration', w);
-  text('arrival', clock(departure + w));
-  const margin = 540 - departure - w;
-  text('inference', margin === 0 ? 'We expect to arrive at 09:00, exactly five minutes before the train.' :
-    `We expect to arrive ${Math.abs(margin)} min ${margin > 0 ? 'before' : 'after'} the 09:00 deadline.`);
-}
-choose('departure', 0, i => { departure = i ? 517 : 520; infer(); });
-$('estimate').oninput = infer;
+/* 01. One guess for three walks, scored in two ways. */
+{
+  const low = 18, high = 32;
+  let third = 25, w = low, rule = '', seen = [w, w], cancel = () => {}, minutesAt = () => w;
+  const walks = () => [21, 23, third];
+  const best = {mean: () => mean(walks()), median: () => walks().sort((a, b) => a - b)[1]};
+  const squared = v => mean(walks().map(y => (v - y) ** 2 / 2));
+  const absolute = v => mean(walks().map(y => Math.abs(v - y)));
 
-const errorBar = bars('errors', 3);
-let observations;
-function showErrors() {
-  const w = $('guess').valueAsNumber;
-  const errors = observations.map(y => w - y);
-  const losses = errors.map(e => e * e / 2);
-  const scale = Math.max(10, ...losses);
-  text('barScale', `All three loss bars share a scale from 0 to ${scale}.`);
-  text('guessValue', `${w} min`);
-  observations.forEach((y, i) => {
-    errorBar(i, `${y} min · error ${errors[i] > 0 ? '+' : ''}${errors[i]}`, `Loss ${fmt(losses[i], 3)}`, losses[i] / scale);
+  const paintWalks = figure('walks', W => {
+    const scale = Math.min(12, (W - 144) / 13), top = 18, height = top + 14 * scale + 24;
+    const y = m => top + (high - m) * scale, gap = Math.min(110, (W - 68 - 13 * scale) / 2);
+    minutesAt = at => high - (at - top) / scale;
+    let art = '';
+    for (let m = low; m <= high; m += 2) art += path(`M34 ${y(m)}H${W}`, 'grid') + (Math.abs(m - w) * scale > 19 ? text(26, y(m) + 5, m, 'tick', 'end') : '');
+    walks().forEach((walk, i) => {
+      const x = 60 + i * gap, side = Math.abs(w - walk) * scale, area = num((w - walk) ** 2);
+      if (side) art += `<rect class="squares" x="${x}" y="${Math.min(y(w), y(walk))}" width="${side}" height="${side}"/>` + path(`M${x} ${y(w)}V${y(walk)}`, 'error');
+      if (side > Math.max(18, 7 * area.length + 4)) art += text(x + side / 2, (y(w) + y(walk)) / 2 + 5, area, 'label');
+    });
+    art += path(`M34 ${y(w)}H${W - 10}`, 'curve');
+    walks().forEach((walk, i) => {
+      const x = 60 + i * gap;
+      art += dot(x, y(walk), 6, 'data') + text(x, y(walk) + (w > walk ? 23 : -12), `${walk} min`, 'halo');
+    });
+    art += `<rect class="pill" x="0" y="${y(w) - 12}" width="34" height="24" rx="7"/>` + text(17, y(w) + 5, num(w, 1), 'on-pill')
+      + dot(W - 12, y(w), 10, 'spot') + path(`M${W - 16} ${y(w) - 2.5}l4 -4l4 4M${W - 16} ${y(w) + 2.5}l4 4l4 -4`, 'chevron');
+    $('guessGrip').setAttribute('width', W);
+    $('guessGrip').setAttribute('y', y(w) - 22);
+    return {height, art};
   });
-  text('meanLoss', `L = (${losses.join(' + ')}) / 3 ≈ ${fmt(mean(losses))}`);
-  const average = mean(observations);
-  text('fitNote', `Mean time: ${average} min. Mean absolute error: ${fmt(mean(errors.map(Math.abs)))} min. ` +
-    (w === average ? 'The average squared error is at its minimum.' : `Move ${w < average ? 'right' : 'left'} to reduce the average squared error.`));
-}
-choose('walks', 0, i => { observations = [21, 23, i ? 31 : 25]; showErrors(); });
-$('guess').oninput = showErrors;
-$('fit').onclick = () => { $('guess').value = mean(observations); showErrors(); };
-$('median').onclick = () => { $('guess').value = 23; showErrors(); };
 
-const batchLoss = w => (w - 23) ** 2 / 2 + 4 / 3;
-const point = w => [188 + (w - 23) * 15.2, 184 - 3.2 * batchLoss(w)];
-path('parabola', Array.from({length: 101}, (_, i) => point(13 + i / 5)));
-let historyW = [18];
-let frame, displayedW = 18;
-function drawTangent(w) {
-  displayedW = w;
-  const g = w - 23;
-  move('ball', ...point(w));
-  const half = Math.min(2, 10 - Math.abs(g) + .2, 8 / Math.max(1, Math.abs(g)));
-  path('tangent', [[-15.2 * half, 3.2 * half * g], [15.2 * half, -3.2 * half * g]]);
-}
-function followCurve(w) {
-  cancelAnimationFrame(frame);
-  if (w === displayedW || matchMedia('(prefers-reduced-motion: reduce)').matches) return drawTangent(w);
-  const start = performance.now(), from = displayedW;
-  function draw(now) {
-    const t = Math.min(1, Math.max(0, now - start) / 420);
-    drawTangent(from + (w - from) * t * (2 - t));
-    if (t < 1) frame = requestAnimationFrame(draw);
-  }
-  frame = requestAnimationFrame(draw);
-}
-function showDescent() {
-  const w = historyW.at(-1), g = w - 23, rate = $('rate').valueAsNumber;
-  const next = w - rate * g, converged = Math.abs(g) < .001;
-  const outside = Math.abs(next - 23) > 10;
-  const end = converged || outside || historyW.length > 80;
-  text('rateValue', rate);
-  text('steps', `Step ${historyW.length - 1}`);
-  text('weights', `w = ${fmt(w, 3)} · L = ${fmt(batchLoss(w), 3)}`);
-  text('slope', `Slope: ${fmt(g, 3)}`);
-  path('trail', historyW.map(point));
-  $('past').innerHTML = historyW.slice(0, -1).map(v => {
-    const [x,y] = point(v);
-    return `<circle cx="${x}" cy="${y}" r="3" fill="var(--cp-text-muted)"/>`;
-  }).join('');
-  followCurve(w);
-  $('step').disabled = $('play').disabled = end;
-  text('next', converged ? 'Within 0.001 min of the mean. The loss is still positive because the three walks took different times.' :
-    outside ? `The next estimate, ${fmt(next)}, would fall outside the plot. The steps are getting larger. Reduce the learning rate or reset.` :
-    end ? 'Stopped after 80 updates. Reset to try another rate.' :
-    `Next: ${fmt(w, 3)} − ${rate} × (${fmt(g, 3)}) ≈ ${fmt(next, 3)}. ${rate === 2 ? 'The loss stays the same on each bounce.' : rate > 2 ? 'The loss will rise.' : 'The loss will fall.'}`);
-}
-function descend() {
-  const w = historyW.at(-1);
-  historyW.push(w - $('rate').valueAsNumber * (w - 23));
-  showDescent();
-}
-const stopDescent = player('play', descend, () => $('step').disabled, 750);
-$('step').onclick = () => { stopDescent(); descend(); };
-$('reset').onclick = () => { stopDescent(); historyW = [18]; showDescent(); };
-$('rate').oninput = () => { stopDescent(); showDescent(); };
-showDescent();
-
-let u = 9, b = 1, phase = 0;
-function showChain() {
-  const prediction = 2 * u + b, error = prediction - 23;
-  const small = Math.abs(error) < .01;
-  text('pace', fmt(u, 3));
-  text('walking', phase >= 1 ? fmt(2 * u, 3) : '–');
-  text('pred', phase >= 2 ? fmt(prediction, 3) : '–');
-  text('loss', phase >= 3 ? fmt(error ** 2 / 2, 5) : '–');
-  text('wait', `Wait b = ${fmt(b, 3)} min`);
-  $('chain').classList.toggle('reverse', phase === 4 || phase === 5);
-  $('chain').querySelectorAll('span').forEach((el, i) => el.classList.toggle('current', i === [0,1,2,3,2,0,3][phase]));
-  text('backStep', ['Start forward pass','Add wait','Compute loss','Go backward','Find pace gradient','Update both','Start next pass'][phase]);
-  $('backStep').disabled = small;
-  text('backNote', small ? `Prediction: ${fmt(prediction, 3)} min. The absolute error is below 0.01 min. Reset to replay.` : [
-    `Start with a pace of ${fmt(u, 3)} min/km and a wait of ${fmt(b, 3)} min.`,
-    `Walking time: 2 km × ${fmt(u, 3)} min/km ≈ ${fmt(2 * u, 3)} min.`,
-    `Add the wait. The predicted duration is ${fmt(prediction, 3)} min.`,
-    `The error is ${fmt(error, 3)} min. Square it and divide by two to get the loss.`,
-    `The slope at the prediction is ${fmt(error, 3)}. A minute of waiting adds one minute to the prediction, so the slope for b is also ${fmt(error, 3)}.`,
-    `Slope for u: 2 × (${fmt(error, 4)}) ≈ ${fmt(2 * error, 4)}. Subtract 0.1 times each slope: u → ${fmt(u - .2 * error, 3)}, b → ${fmt(b - .1 * error, 3)}.`,
-    `With the new weights we predict ${fmt(prediction, 3)} min. The loss has fallen to ${fmt(error ** 2 / 2, 5)}.`
-  ][phase]);
-}
-$('backStep').onclick = () => {
-  phase = phase === 6 ? 1 : phase + 1;
-  if (phase === 6) {
-    const error = 2 * u + b - 23;
-    u -= .1 * 2 * error;
-    b -= .1 * error;
-  }
-  showChain();
-};
-$('backReset').onclick = () => { u = 9; b = 1; phase = 0; showChain(); };
-showChain();
-
-path('logPath', Array.from({length: 200}, (_, i) => {
-  const p = Math.exp(-5 + i * 5 / 199);
-  return [38 + 300 * p, 126 + 23 * Math.log(p)];
-}));
-const tokens = ['the','river','bank','.'];
-let position;
-function showToken() {
-  const p = $('prob').valueAsNumber / 100;
-  const target = tokens[position + 1];
-  [...$('sentence').children].forEach((el, i) => {
-    el.classList.toggle('current', i === position + 1);
-    el.querySelector('b').textContent = i > position + 1 ? '…' : tokens[i];
+  const paintScores = figure('scoring', W => {
+    const left = 4, right = W - 6, x = v => left + (v - low) * (right - left) / (high - low);
+    const rows = [
+      {name: `Squared-error loss, ${V('L')}`, f: squared, most: 43, lowest: 'mean', look: '', base: 90},
+      {name: 'Average absolute error', f: absolute, most: 9.4, lowest: 'median', look: ' second', base: 212}
+    ];
+    let art = path(`M${x(w)} 24V212`, 'guide');
+    for (const {name, f, most, lowest, look, base} of rows) {
+      const point = v => [x(v), base - f(v) * 66 / most], at = best[lowest]();
+      art += path(`M${left} ${base}H${right}`, 'grid') + text(left, base - 75, name, `label halo${look}`, 'start') + text(right, base - 75, num(f(w)), `label halo${look}`, 'end');
+      art += path(trace(sample(low, high, 56, point)), `curve dotted faint${look}`);
+      if (seen[1] > seen[0]) art += path(trace(sample(seen[0], seen[1], 56, point)), `curve${look}`);
+      art += dot(...point(w), 6, `spot${look}`);
+      if (seen[0] <= at && at <= seen[1]) {
+        const words = W < 345 ? `lowest: ${lowest}, ${at}` : `lowest at ${at}, the ${lowest}`;
+        art += path(`M${x(at)} ${base + 4}l5 9h-10Z`, `label${look}`) + text(x(at) + 11, base + 16, words, `label halo${look}`, 'start');
+      }
+    }
+    for (let m = low; m <= high; m += 2) art += text(x(m), 250, m, 'tick', m === low ? 'start' : m === high ? 'end' : 'middle');
+    return {height: 256, art};
   });
-  text('pair', `Visible: “${tokens.slice(0,position + 1).join(' ')}” → target: “${target}”`);
-  text('probability', percent(p));
-  move('logPoint', 38 + 300 * p, 126 + 23 * Math.log(p));
-  text('tokenLoss', `Loss for “${target}” = −ln(${p}) ≈ ${fmt(-Math.log(p), 3)}.`);
-}
-choose('prefix', 1, i => { position = i; showToken(); });
-$('prob').oninput = showToken;
 
-const responseBar = bars('responses', 2);
-let bias, feature, mode, updates;
-function showHead() {
-  const late = sigmoid(bias + feature), early = sigmoid(bias - feature);
-  text('bias', `b = ${fmt(bias)}${mode === 1 ? ' (fixed)' : ''}`);
-  text('feature', `w = ${fmt(feature)}${mode === 0 ? ' (fixed)' : ''}`);
-  responseBar(0, '09:03 · correct answer: No', percent(late), late);
-  responseBar(1, '08:58 · correct answer: Yes', percent(early), early);
-  text('tuneNote', `Step ${updates} · Training loss: ${fmt(-Math.log(late), 3)}. ` +
-    (!updates ? 'Both prompts start with the same scores.' : [
-      'Increasing the bias makes “No” more likely for both prompts, even at 08:58.',
-      'The feature changes sign at 08:58. The correct answer becomes more likely for each prompt.',
-      'At 08:58 the score is b − w. Both weights increase by the same amount, so the score stays fixed.'
-    ][mode]));
-}
-function restoreHead() { bias = -1; feature = 0; updates = 0; showHead(); }
-choose('tuneMode', 0, i => { mode = i; restoreHead(); });
-$('learn').onclick = () => {
-  const delta = .5 * (1 - sigmoid(bias + feature));
-  if (mode !== 1) bias += delta;
-  if (mode !== 0) feature += delta;
-  updates++;
-  showHead();
-};
-$('restore').onclick = restoreHead;
-
-const attemptBar = bars('attempts', 3);
-const attempts = ['A · 09:03, No', 'B · 09:13, No', 'C · 09:03, Yes'];
-let scores = [0,0,0], rewards;
-function policy() {
-  const max = Math.max(...scores);
-  const weights = scores.map(z => Math.exp(z - max));
-  const total = weights.reduce((a,b) => a + b);
-  const probs = weights.map(v => v / total);
-  const reward = probs.reduce((sum,p,i) => sum + p * rewards[i], 0);
-  return {probs, reward};
-}
-function showPolicy() {
-  const {probs, reward} = policy();
-  probs.forEach((p,i) => attemptBar(i, `${attempts[i]} · r = ${rewards[i]}`, percent(p), p));
-  text('rewardNote', `Expected reward: ${fmt(reward, 3)}. Chance of a fully correct answer: ${percent(probs[0])}. ` +
-    (rewards[1] ? 'B earns the same reward as A despite its wrong time.' : 'Only A earns a reward.'));
-}
-function reinforce() {
-  const {probs, reward} = policy();
-  scores = scores.map((z,i) => z + probs[i] * (rewards[i] - reward));
-  showPolicy();
-}
-let runSteps = 0;
-const stopPolicy = player('rewardPlay', () => { reinforce(); runSteps++; }, () => runSteps % 12 === 0, 550);
-choose('grader', 0, i => { stopPolicy(); rewards = [1,1-i,0]; showPolicy(); });
-$('rewardStep').onclick = () => { stopPolicy(); reinforce(); };
-$('rewardReset').onclick = () => { stopPolicy(); scores = [0,0,0]; runSteps = 0; showPolicy(); };
-
-const checkpoints = [];
-let logit = 0;
-for (let i = 0; i <= 24; i++) {
-  const p = sigmoid(logit), train = -Math.log(p);
-  checkpoints.push({p, train, val: (3 * train - Math.log(1 - p)) / 4});
-  logit += 1 - p;
-}
-const best = checkpoints.reduce((k, v, i) => v.val < checkpoints[k].val ? i : k, 0);
-function checkpoint(i) {
-  $('checkpoint').value = i;
-  const {p,train,val} = checkpoints[i];
-  text('epoch', i);
-  for (const key of ['train','val']) {
-    const points = checkpoints.slice(0,i+1).map((c,j) => [36 + 302*j/24,154 - 142*c[key]]);
-    path(key + 'Line', points);
-    move(key + 'Dot', ...points.at(-1));
+  function show() {
+    const errors = walks().map(y => Math.abs(w - y));
+    $('guessValue').textContent = num(w, 1);
+    $('guessRange').value = w;
+    $('guessNote').innerHTML = `<span class="nowrap"><i>L</i> = ½ × (${errors.map(e => num(e * e)).join(' + ')}) ÷ 3</span> = <strong class="accent">${num(squared(w))}</strong><br>
+      Average absolute error = <span class="nowrap">(${errors.map(e => num(e)).join(' + ')}) ÷ 3</span> = <strong class="blue">${num(absolute(w))}</strong>`;
+    for (const [id, name] of [['useMean', 'mean'], ['useMedian', 'median']]) $(id).setAttribute('aria-pressed', String(rule === name));
+    paintWalks();
+    paintScores();
   }
-  text('valNote', `P(Yes) = ${percent(p)} · Training loss: ${fmt(train, 3)} · Validation loss: ${fmt(val, 3)}. ` +
-    (i === 0 ? 'Both answers are equally likely.' : i === best ? 'This checkpoint has the lowest validation loss.' :
-      i > best ? `Since step ${best}, training loss has fallen but validation loss has risen.` : 'Both losses have fallen.'));
+  function guess(value) {
+    w = clamp(value, low, high);
+    seen = [Math.min(seen[0], w), Math.max(seen[1], w)];
+    show();
+  }
+  function choose(value) {
+    cancel();
+    rule = '';
+    guess(Math.round(2 * value) / 2);
+  }
+  function follow(name) {
+    const from = w, to = best[name]();
+    cancel();
+    rule = name;
+    cancel = tween(500, t => guess(from + (to - from) * t));
+  }
+  drag('walks', (_, y) => choose(minutesAt(y)), event => event.pointerType !== 'touch' || event.target.id === 'guessGrip');
+  $('guessRange').oninput = () => choose($('guessRange').valueAsNumber);
+  $('useMean').onclick = () => follow('mean');
+  $('useMedian').onclick = () => follow('median');
+  group('thirdWalk', index => {
+    cancel();
+    third = [25, 31][index];
+    seen = [w, w];
+    show();
+    if (rule) follow(rule);
+  });
 }
-const stopValidation = player('valPlay', () => checkpoint(($('checkpoint').valueAsNumber + 1) % checkpoints.length),
-  () => $('checkpoint').valueAsNumber === 24, 450);
-slider('checkpoint', i => { stopValidation(); checkpoint(i); });
-$('best').onclick = () => { stopValidation(); checkpoint(best); };
-$('valReset').onclick = () => { stopValidation(); checkpoint(0); };
 
-const quiz = [
-  ['The slope of the loss curve is negative. What does a gradient descent step with a positive learning rate do to w?', ['Decreases it','Increases it','Leaves it fixed'], 1, 'Subtracting a negative number increases the estimate.', 'descent'],
-  ['Which operation computes how sensitive the loss is to each weight?', ['Backpropagation','Sampling the next token','Choosing a checkpoint'], 0, 'The optimizer uses those gradients to update the weights.', 'backprop'],
-  ['We add a worked example to the prompt. What changes?', ['The embedding table','The output weights','The input context'], 2, 'Prompting changes the input. Fine-tuning updates parameters.', 'tuning'],
-  ['Two replies say “No”, but one gives the wrong arrival time. Both earn full reward. What would help the model favor the correct reply?', ['Train longer with the same grader','Check the arrival time as well','Increase the learning rate'], 1, 'The reward must distinguish the two attempts.', 'reinforcement'],
-  ['Which data should guide the choice of checkpoint?', ['The final test set','Only the training set','A separate validation set'], 2, 'Reserve the test set for the final assessment.', 'validation']
-];
-let question, correct;
-function ask() {
-  const [prompt, choices, key, reason, section] = quiz[question];
-  text('progress', `Problem ${question + 1} of ${quiz.length}`);
-  text('problem', prompt);
-  text('feedback', 'Choose one answer.');
-  $('advance').disabled = true;
-  $('advance').hidden = false;
-  text('advance', question === quiz.length - 1 ? 'See result' : 'Next problem');
-  $('answers').replaceChildren(...choices.map((choice,i) => {
-    const button = document.createElement('button');
-    button.textContent = choice;
-    button.onclick = () => {
-      for (const item of $('answers').children) item.disabled = true;
-      button.setAttribute('aria-pressed','true');
-      if (i === key) correct++;
-      $('feedback').innerHTML = `${i === key ? 'Correct.' : `Best answer: ${choices[key]}.`} ${reason} <a href="#${section}">Revisit the example</a>.`;
-      $('advance').disabled = false;
+/* 02. Balls roll downhill, one step of gradient descent at a time. */
+{
+  const curves = [{
+    low: -10, high: 10, top: 17.5, tick: 2, heights: [5, 10, 15], start: -9, grain: .1, rate: .2, rates: [.05, 1, .05],
+    L: w => 1 + w * w / 10 + 3 * (1 - Math.cos(w)),
+    slope: w => w / 5 + 3 * Math.sin(w),
+    tries: [['Start at −9', [-9], .2], ['Start at −2', [-2], .2], ['Start everywhere', sample(-10, 10, 40, w => w), .2]]
+  }, {
+    low: 13, high: 33, top: 56, tick: 5, heights: [20, 40], start: 18, grain: .5, rate: .5, rates: [.1, 2.2, .1],
+    L: w => (w - 23) ** 2 / 2 + 4 / 3,
+    slope: w => w - 23,
+    tries: [.5, 1, 1.5, 2.1].map(rate => [`<i>η</i> = ${rate}`, [18], rate])
+  }];
+  const valleys = [-5.88, 0, 5.88], limit = 60;
+  let curve = curves[0], rate = .2, start = -9, balls = [[-9]], fates = [], steps = 0, hop = 1, piled = 0, foggy = false;
+  let cancel = () => {}, valueAt = () => start;
+
+  const next = w => w - rate * curve.slope(w);
+  const inside = w => w >= curve.low && w <= curve.high;
+  const moving = w => inside(w) && Math.abs(curve.slope(w)) >= .01;
+  const valley = w => moving(w) ? -1 : valleys.findIndex(v => Math.abs(w - v) < .1);
+  const finished = () => steps === limit || balls.every(trail => !moving(trail.at(-1)));
+  function fate(w) {
+    for (let i = 0; i < limit && moving(w); i++) w = next(w);
+    return valley(w);
+  }
+
+  const paint = figure('hill', W => {
+    const height = W < 480 ? 280 : 330, left = 30, right = W - 10, top = 34, base = height - 28, many = balls.length > 1;
+    const sx = (right - left) / (curve.high - curve.low), sy = (base - top) / curve.top, r = many ? (W < 480 ? 4 : 5.5) : (W < 480 ? 8 : 10);
+    const x = w => left + (w - curve.low) * sx, y = L => base - L * sy, on = w => [x(w), y(curve.L(w))];
+    valueAt = at => clamp(Math.round((curve.low + (at - left) / sx) / curve.grain) * curve.grain, curve.low, curve.high);
+    function rest(w) {
+      const m = -curve.slope(w) * sy / sx, n = Math.hypot(1, m);
+      return [x(w) + r * m / n, y(curve.L(w)) - r / n];
+    }
+    const peak = (a, b) => [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - Math.min(44, Math.abs(b[0] - a[0]) / 2)];
+    const line = trace(sample(curve.low, curve.high, 160, on));
+    let art = path(`${line}V${base}H${left}Z`, 'ground');
+    const title = text(left - 6, 14, `Loss, ${V('L')}`, 'tick halo', 'start');
+    for (const L of curve.heights) art += path(`M${left} ${y(L)}H${right}`, 'grid') + text(left - 7, y(L) + 5, L, 'tick', 'end');
+    for (let w = curve.low; w <= curve.high; w += curve.tick) art += text(x(w), height - 8, num(w), 'tick');
+    art += path(line, 'curve');
+
+    if (many) {
+      const seats = [0, 0, 0];
+      balls.forEach((trail, i) => {
+        const w = trail.at(-1), before = trail.at(-2) ?? w, home = valley(w);
+        let [cx, cy] = rest(before + (w - before) * hop);
+        if (piled && home >= 0) {
+          let seat = seats[home]++, row = 0;
+          while (seat >= row + 2) seat -= row++ + 2;
+          cx += piled * (seat - (row + 1) / 2) * 2 * r;
+          cy -= piled * row * 1.74 * r;
+        }
+        art += dot(cx, cy, r, fates[i] === 1 ? 'ball' : fates[i] < 0 ? 'ball lost' : 'ball other');
+      });
+      if (piled === 1) seats.forEach((count, i) => {
+        if (count) art += text(x(valleys[i]), y(curve.L(valleys[i])) - 9.5 * r - 12, `${count} balls`, `label halo${i === 1 ? '' : ' second'}`);
+      });
+      return {height, art: art + title};
+    }
+
+    const trail = balls[0], w = trail.at(-1), spots = trail.map(rest);
+    art += `<clipPath id="inPlot"><rect x="${left}" y="18" width="${right - left}" height="${base - 18}"/></clipPath><g clip-path="url(#inPlot)">`;
+    spots.slice(1).forEach((spot, i) => {
+      const [px, py] = peak(spots[i], spot);
+      art += dot(...spots[i], 3, 'print') + path(`M${spots[i].map(v => v.toFixed(1))}Q${px.toFixed(1)} ${py.toFixed(1)} ${spot.map(v => v.toFixed(1))}`, 'hop');
+    });
+    art += '</g>';
+    let [cx, cy] = spots.at(-1);
+    if (hop < 1 && spots.length > 1) {
+      const a = spots.at(-2), c = peak(a, [cx, cy]);
+      [cx, cy] = [cx, cy].map((b, i) => (1 - hop) ** 2 * a[i] + 2 * hop * (1 - hop) * c[i] + hop * hop * b);
+    }
+    const g = curve.slope(w), to = next(w), ahead = hop === 1 && moving(w);
+    if (ahead && inside(to)) {
+      const [gx, gy] = rest(to);
+      art += path(`M${gx.toFixed(1)} ${cy.toFixed(1)}V${gy.toFixed(1)}`, 'hop') + dot(gx, gy, r, 'ghost');
+    }
+    if (foggy) {
+      for (const [name, value] of [['cx', cx], ['cy', cy], ['r', W < 480 ? 90 : 120]]) $('mist').setAttribute(name, value);
+      art += `<rect x="${left}" y="0" width="${W - left}" height="${base + 1}" fill="url(#mist)"/>`;
+    }
+    if (hop === 1 && inside(w)) {
+      const [px, py] = on(w), m = -g * sy / sx, reach = (W < 480 ? 26 : 36) / Math.hypot(1, m);
+      art += path(`M${(px - reach).toFixed(1)} ${(py - reach * m).toFixed(1)}L${(px + reach).toFixed(1)} ${(py + reach * m).toFixed(1)}`, 'slope');
+    }
+    if (ahead) {
+      const way = Math.sign(-g), tip = clamp(inside(to) ? rest(to)[0] : x(to), left, right);
+      if (Math.abs(tip - cx) > r + 9) art += arrow(cx + way * (r + 3), cy, tip, cy, 'move');
+    }
+    if (inside(w) || hop < 1) art += dot(cx, cy, r, 'ball');
+    if (hop === 1 && inside(w)) {
+      const stuck = curve === curves[0] && !moving(w) && valley(w) !== 1;
+      const name = moving(w) ? `slope ${num(g)}` : curve === curves[1] ? 'the mean' : stuck ? 'local minimum' : 'global minimum';
+      art += text(clamp(cx, 56, W - 56), stuck ? on(w)[1] + 26 : Math.max(28, cy - r - 24), name, stuck ? 'label' : 'label halo');
+    }
+    return {height, art: art + title};
+  });
+
+  function note() {
+    if (balls.length > 1) {
+      const middle = balls.filter(trail => valley(trail.at(-1)) === 1).length, lost = balls.filter(trail => valley(trail.at(-1)) < 0).length;
+      if (!finished()) return `${balls.length} balls, one every half unit. Each follows the slope under it.`;
+      return `<strong class="accent">${middle} of the ${balls.length} balls</strong> found the deepest valley. ${balls.length - middle - lost
+        ? `<strong class="blue">${balls.length - middle - lost}</strong> got stuck in the others.` : ''} ${lost ? `${lost} are still bouncing after ${limit} steps, because the learning rate is too large.` : ''}`;
+    }
+    const w = balls[0].at(-1), g = curve.slope(w), taken = `After ${steps} step${steps === 1 ? '' : 's'}`, walking = curve === curves[1];
+    if (!inside(w)) return `${taken}, the ball has left the chart. Every step took it farther from 23, because the learning rate is too large.`;
+    if (!moving(w)) return `The slope is zero, so the ball stops. ${steps ? `${taken}, ` : ''}${walking
+      ? '<i>w</i> = 23, the mean of the three walks.'
+      : valley(w) === 1 ? `it has found the lowest point of all, where <i>L</i> = 1.` : `it has reached a valley where <span class="nowrap"><i>L</i> = ${num(curve.L(w))}</span>, but the middle one goes down to 1.`}`;
+    if (steps === limit) return `${taken}, the ball is still bouncing. Try a smaller learning rate.`;
+    return `<span class="nowrap"><i>w</i><sub>new</sub> = <i>w</i> − <i>ηg</i></span> = <span class="nowrap">${num(w)} − ${num(rate)} × ${inBrackets(g)}</span> = <strong class="accent">${num(next(w))}</strong><br>
+      ${g < 0 ? 'The slope is negative: the loss falls to the right, so <i>w</i> goes up.' : 'The slope is positive: the loss falls to the left, so <i>w</i> goes down.'}`;
+  }
+  function tell() {
+    $('hillNote').innerHTML = note();
+    $('stepDown').disabled = finished();
+  }
+  function show() {
+    $('startValue').textContent = balls.length > 1 ? 'everywhere' : num(start, 1);
+    $('startRange').value = start;
+    $('rateValue').textContent = num(rate);
+    $('rateRange').value = rate;
+    $('fog').setAttribute('aria-pressed', String(foggy));
+    tell();
+    paint();
+  }
+  function place(starts) {
+    cancel();
+    balls = starts.map(w => [w]);
+    fates = starts.map(fate);
+    steps = piled = 0;
+    hop = 1;
+    if (starts.length > 1) foggy = false;
+    show();
+  }
+  const pause = () => Math.max(120, 420 - 40 * steps);
+  function step() {
+    cancel();
+    balls = balls.map(trail => [...trail, moving(trail.at(-1)) ? next(trail.at(-1)) : trail.at(-1)]);
+    steps++;
+    piled = 0;
+    tell();
+    cancel = tween(pause() - 30, t => { hop = t; paint(); }, () => {
+      if (balls.length > 1 && finished()) cancel = tween(350, t => { piled = t; paint(); });
+    });
+  }
+  const again = () => place(balls.map(trail => trail[0]));
+  const run = player('playDown', {step, finished, rewind: again, delay: pause});
+  function pick(w) {
+    run.stop();
+    start = w;
+    place([w]);
+  }
+
+  drag('hill', at => pick(valueAt(at)));
+  $('startRange').oninput = () => pick($('startRange').valueAsNumber);
+  $('rateRange').oninput = () => {
+    run.stop();
+    cancel();
+    rate = $('rateRange').valueAsNumber;
+    if (balls.length > 1 || finished()) again();
+    else {
+      hop = 1;
+      show();
+    }
+  };
+  $('stepDown').onclick = () => {
+    run.stop();
+    step();
+  };
+  $('playDown').onclick = () => run.running ? run.stop() : run.play();
+  $('resetDown').onclick = () => {
+    run.stop();
+    rate = curve.rate;
+    pick(curve.start);
+  };
+  $('fog').onclick = () => {
+    foggy = !foggy;
+    if (balls.length > 1) pick(start);
+    else show();
+  };
+  group('terrain', index => {
+    run.stop();
+    curve = curves[index];
+    rate = curve.rate;
+    const [low, high, size] = curve.rates;
+    Object.assign($('startRange'), {min: curve.low, max: curve.high, step: curve.grain});
+    Object.assign($('rateRange'), {min: low, max: high, step: size});
+    $('tries').innerHTML = curve.tries.map(([name]) => `<button>${name}</button>`).join('');
+    curve.tries.forEach(([, starts, eta], i) => $('tries').children[i].onclick = () => {
+      run.stop();
+      rate = eta;
+      if (starts.length === 1) start = starts[0];
+      place(starts);
+      run.play();
+    });
+    pick(curve.start);
+  });
+}
+
+/* 03. Two parameters share the blame for one error. */
+{
+  const d = 2, y = 23, rate = .1, home = [9, 1];
+  const actions = ['Multiply <i>d</i> × <i>u</i>', 'Add the wait', 'Compare with the walk', 'Go back from the loss', 'Back through the sum', 'Back through the product', 'Update <i>u</i> and <i>b</i>'];
+  let from = home, at = home, shown = home, route = [home], stage = 0, fresh = -1, checked = '', cancel = () => {}, pairAt = () => at;
+  const guess = ([u, b] = at) => d * u + b, loss = pair => (guess(pair) - y) ** 2 / 2, slopes = () => [d * (guess() - y), guess() - y];
+  const updated = () => at.map((v, i) => v - rate * slopes()[i]);
+
+  const paintGraph = figure('graph', W => {
+    const wide = Math.min(66, W * .205), half = wide / 2, tall = 25, over = 84, under = 202, lane = 26;
+    const c = [0, 1, 2, 3].map(i => half + 1 + i * (W - wide - 2) / 3);
+    const since = (when, art) => stage < when ? '' : `<g${fresh === when ? ' class="fresh"' : ''}>${art}</g>`;
+    const box = (x, yy, name, value, when, look = '') => {
+      const known = stage >= when;
+      return `<g${fresh === when ? ' class="fresh"' : ''}><rect class="box ${known ? look : 'waiting'}" x="${x - half}" y="${yy - tall}" width="${wide}" height="${2 * tall}" rx="10"/>${
+        text(x, yy - 6, name, 'tick')}${text(x, yy + 16, known ? value : '?', known ? 'label' : 'tick')}</g>`;
     };
-    return button;
-  }));
-}
-$('advance').onclick = () => {
-  if (++question < quiz.length) ask();
-  else {
-    text('progress', 'Complete');
-    text('problem', `${correct} of ${quiz.length} correct`);
-    $('answers').replaceChildren();
-    text('feedback', 'If all three replies earned the same reward, each reward would equal the average. All three slopes would be zero, so our policy would stop changing.');
-    $('advance').hidden = true;
+    const pill = (x, yy, value) => `<rect class="pill" x="${x - half}" y="${yy - 12}" width="${wide}" height="24" rx="12"/>${text(x, yy + 5, `slope ${num(value)}`, 'on-pill small')}`;
+    const across = (i, when) => arrow(c[i] + half + 3, over, c[i + 1] - half - 4, over, `forth${stage < when ? ' later' : ''}`, 6);
+    const upward = (i, when) => arrow(c[i], under - tall - 3, c[i], over + tall + 4, `forth${stage < when ? ' later' : ''}`, 6);
+    const [gu, gb] = slopes(), mid = (over + under) / 2;
+    const art = across(0, 1) + across(1, 2) + across(2, 3) + upward(1, 1) + upward(2, 2) + upward(3, 3)
+      + box(c[0], over, `pace ${V('u')}`, num(at[0]), 0, 'learned') + box(c[1], under, `length ${V('d')}`, d, -2) + box(c[2], under, `wait ${V('b')}`, num(at[1]), 0, 'learned') + box(c[3], under, `actual ${V('y')}`, y, -2)
+      + box(c[1], over, `${V('d')} × ${V('u')}`, num(d * at[0]), 1) + box(c[2], over, `+ ${V('b')} = ${V('ŷ')}`, num(guess()), 2) + box(c[3], over, `loss ${V('ℓ')}`, num(loss()), 3)
+      + since(4, path(`M${c[3]} ${over - tall - 4}V${lane + 10}Q${c[3]} ${lane} ${c[3] - 10} ${lane}H${c[2] + half + 5}`, 'back') + arrow(c[2] + half + 14, lane, c[2] + half + 4, lane, 'back', 6)
+        + text(c[3] - 4, lane - 9, `${V('ŷ')} − ${V('y')}`, 'rate') + pill(c[2], lane, gb))
+      + since(5, arrow(c[2] - half - 3, lane, c[1] + half + 4, lane, 'back', 6) + text((c[1] + c[2]) / 2, lane - 9, '× 1', 'rate') + pill(c[1], lane, gb)
+        + arrow(c[2] + 14, over + tall + 4, c[2] + 14, under - tall - 4, 'back', 6) + text(c[2] + 22, mid + 5, '× 1', 'rate', 'start') + pill(c[2], under + tall + 17, gb))
+      + since(6, arrow(c[1] - half - 3, lane, c[0] + half + 4, lane, 'back', 6) + text((c[0] + c[1]) / 2, lane - 9, `× ${d}`, 'rate') + pill(c[0], lane, gu));
+    return {height: 260, art};
+  });
+
+  const paintMap = figure('pairs', W => {
+    const unit = Math.min(30, (W - 44) / 8), left = (W - 8 * unit) / 2 + 8, right = left + 8 * unit, top = 20, base = top + 8 * unit;
+    const X = u => left + (u - 6) * unit, Y = b => base - (b + 1) * unit, P = ([u, b]) => [X(u), Y(b)];
+    pairAt = (px, py) => [clamp(6 + (px - left) / unit, 6, 14), clamp((base - py) / unit - 1, 0, 6)].map(v => Math.round(10 * v) / 10);
+    Object.entries({x: left, y: top, width: 8 * unit, height: 8 * unit}).forEach(([name, value]) => $('pairsClip').firstElementChild.setAttribute(name, value));
+    Object.entries({x1: X(5.2), y1: Y(.6), x2: X(14.8), y2: Y(5.4)}).forEach(([name, value]) => $('pairsShade').setAttribute(name, value));
+    $('pairsShade').innerHTML = sample(-1, 1, 12, t => `<stop class="shade" offset="${(t + 1) / 2}" stop-opacity="${(.62 * t * t).toFixed(3)}"/>`).join('');
+    let lines = '', art = `<rect x="${left}" y="${top}" width="${8 * unit}" height="${8 * unit}" fill="url(#pairsShade)"/>`;
+    for (let r = -10; r <= 10; r += 2) {
+      lines += path(`M${X((16 + r) / 2)} ${top}L${X((24 + r) / 2)} ${base}`, r ? 'contour' : 'floor');
+      if (r >= -4) art += text(X((16 + r) / 2), top - 6, r * r / 2, 'tick');
+    }
+    art += text(left - 10, top - 6, `${V('ℓ')} =`, 'tick', 'end') + `<g clip-path="url(#pairsClip)">${lines}</g><rect class="frame" x="${left}" y="${top}" width="${8 * unit}" height="${8 * unit}"/>`;
+    for (let u = 6; u <= 14; u += 2) art += text(X(u), base + 17, u, 'tick');
+    for (let b = 0; b <= 6; b += 2) art += text(left - 8, Y(b) + 5, b, 'tick', 'end');
+    art += text(X(13), base + 17, V('u'), 'tick') + text(left - 8, Y(5) + 5, V('b'), 'tick', 'end') + text(X(11.15), Y(1.9), `${V('ŷ')} = ${y}`, 'label halo dark', 'start');
+    art += path(trace([...route.slice(0, -1), shown].map(P)), 'curve') + route.slice(0, -1).map(pair => dot(...P(pair), 3.5, 'spot')).join('');
+    if (stage === 6 && Math.hypot(...slopes()) * rate * unit > 12) {
+      const [x1, y1] = P(at), [x2, y2] = P(updated());
+      art += arrow(x1, y1, x2, y2, 'move', 8);
+    }
+    art += dot(...P(shown), 8, 'ball') + text(X(shown[0]) - 14, Y(shown[1]) + 5, `${V('ℓ')} = ${num(loss(shown))}`, 'label halo', 'end');
+    $('pairsGrip').setAttribute('cx', X(shown[0]));
+    $('pairsGrip').setAttribute('cy', Y(shown[1]));
+    return {height: base + 24, art};
+  });
+
+  function note() {
+    if (checked) return checked;
+    const [gu, gb] = slopes(), before = route.at(-2);
+    return [
+      before ? `The pace goes from ${num(before[0])} to ${num(at[0])}, and the wait from ${num(before[1])} to ${num(at[1])}. Each moves by −<i>η</i> times its slope, with <i>η</i> = ${rate}.`
+        : 'The distance and the actual time are given. The model has to learn the two numbers in the rose boxes.',
+      `<span class="nowrap">${d} km × ${num(at[0])} min/km</span> = <strong>${num(d * at[0])}</strong> minutes on the move.`,
+      `<span class="nowrap">${num(d * at[0])} + ${num(at[1])} = <strong>${num(guess())}</strong></span> minutes. That’s our prediction, <i>ŷ</i>.`,
+      `<span class="nowrap"><i>ℓ</i> = ½ × (${num(guess())} − ${y})² = <strong>${num(loss())}</strong>.</span> The forward pass is complete.`,
+      `<span class="nowrap"><i>ŷ</i> − <i>y</i> = ${num(guess())} − ${y} = <strong class="accent">${num(gb)}</strong>.</span> If the prediction goes up by a tiny amount, the loss changes by ${num(gb)} times as much.`,
+      `The sum passes the slope back unchanged. Wait one minute longer, and the prediction goes up by exactly one minute.`,
+      `The product multiplies the slope by <i>d</i>: <span class="nowrap">${num(gb)} × ${d} = <strong class="accent">${num(gu)}</strong>.</span> Take one minute longer over each kilometer, and the walk takes two minutes longer.`
+    ][stage];
   }
-  $('problem').focus({preventScroll:true});
-};
-$('restart').onclick = () => { question = correct = 0; ask(); };
-$('restart').click();
-function reveal() {
-  const target = document.getElementById(location.hash.slice(1));
-  if (!target) return;
-  const section = target.closest('details');
-  if (section) section.open = true;
-  target.scrollIntoView();
+  function show() {
+    $('paceValue').textContent = num(at[0]);
+    $('paceRange').value = at[0];
+    $('waitValue').textContent = num(at[1]);
+    $('waitRange').value = at[1];
+    $('nextPass').innerHTML = actions[stage];
+    $('passNote').innerHTML = note();
+    paintGraph();
+    paintMap();
+    fresh = -1;
+  }
+  function restart(pair, next = 0) {
+    cancel();
+    from = at = shown = pair;
+    route = [pair];
+    stage = next;
+    checked = '';
+    show();
+  }
+  function step() {
+    cancel();
+    checked = '';
+    shown = at;
+    stage = fresh = (stage + 1) % 7;
+    if (stage) return show();
+    const old = at;
+    at = updated();
+    route = [...route, at];
+    show();
+    cancel = tween(500, t => {
+      shown = old.map((v, i) => v + (at[i] - v) * t);
+      paintMap();
+    });
+  }
+  const close = () => stage === 3 && loss() < .05;
+  const run = player('playPass', {step, finished: close, rewind: () => restart(from), delay: () => route.length > 1 ? 280 : 1100});
+  function pick(pair) {
+    run.stop();
+    restart(pair, 3);
+  }
+  function nudge(i, name) {
+    run.stop();
+    const before = loss(), after = loss(at.map((v, k) => v + (k === i ? .1 : 0))), slope = slopes()[i];
+    checked = `Raise ${name} from ${num(at[i])} to ${num(at[i] + .1)} and the loss goes from ${num(before, 3)} to ${num(after, 3)}: a change of <strong>${num(after - before, 3)}</strong>. The slope predicts <span class="nowrap">${num(slope)} × 0.1 = <strong class="accent">${num(slope / 10, 3)}</strong>.</span>`;
+    show();
+  }
+  drag('pairs', (px, py) => pick(pairAt(px, py)), event => event.pointerType !== 'touch' || event.target.id === 'pairsGrip');
+  $('paceRange').oninput = () => pick([$('paceRange').valueAsNumber, at[1]]);
+  $('waitRange').oninput = () => pick([at[0], $('waitRange').valueAsNumber]);
+  $('nextPass').onclick = () => { run.stop(); step(); };
+  $('playPass').onclick = () => run.running ? run.stop() : run.play();
+  $('resetPass').onclick = () => { run.stop(); restart(home); };
+  $('nudgeU').onclick = () => nudge(0, 'the pace');
+  $('nudgeB').onclick = () => nudge(1, 'the wait');
+  show();
 }
-window.addEventListener('hashchange', reveal);
-reveal();
+
+/* 04. A table of scores learns the next token from three sentences. */
+{
+  const words = ['the', 'river', 'bank', 'flows', 'is', 'open', '.'], goal = 40;
+  const texts = ['the river bank .', 'the river flows .', 'the bank is open .'].map(line => line.split(' '));
+  const examples = texts.flatMap((line, row) => line.slice(1).map((token, i) => ({row, at: i + 1, next: words.indexOf(token)})));
+  let all = false, contexts = [], scores = {}, steps = 0, chosen = 1, lines = [];
+
+  const read = tokens => all ? tokens.join(' ') : tokens.at(-1);
+  const context = ({row, at}) => read(texts[row].slice(0, at));
+  const chances = key => softmax(scores[key] ?? words.map(() => 0));
+  const chance = example => chances(context(example))[example.next];
+  const average = () => mean(examples.map(example => -Math.log(chance(example))));
+
+  $('corpus').innerHTML = texts.map(line => `<p>${line.map((token, i) => i ? `<button>${token}<small></small></button>` : `<span>${token}</span>`).join('')}</p>`).join('');
+  const chips = [...$('corpus').querySelectorAll('button')];
+  chips.forEach((chip, i) => chip.onclick = () => {
+    chosen = i;
+    show();
+  });
+
+  const paintTable = figure('table', W => {
+    const label = all ? Math.min(112, .36 * W) : 52, wide = (W - label) / words.length, top = 54, tall = 189 / contexts.length, now = examples[chosen];
+    let art = text(0, 14, 'After', 'tick', 'start') + text(label + 1, 14, 'Probability of the next token, %', 'tick', 'start');
+    words.forEach((word, j) => {
+      const x = label + (j + .5) * wide;
+      art += wide < 34 ? `<g transform="translate(${(x - 4).toFixed(1)} ${top - 7}) rotate(-38)">${text(0, 0, word, 'small', 'start')}</g>` : text(x, top - 9, word, 'small');
+    });
+    contexts.forEach((key, i) => {
+      const y = top + i * tall, current = key === context(now);
+      art += text(0, y + tall / 2 + 4, key, `small${current ? ' strong' : ''}`, 'start');
+      chances(key).forEach((p, j) => {
+        const x = label + j * wide, target = current && j === now.next;
+        art += `<rect class="cell" x="${(x + 1).toFixed(1)}" y="${(y + 1).toFixed(1)}" width="${(wide - 2).toFixed(1)}" height="${(tall - 2).toFixed(1)}" rx="5"/>`
+          + `<rect class="chance" fill-opacity="${p.toFixed(3)}" x="${(x + 1).toFixed(1)}" y="${(y + 1).toFixed(1)}" width="${(wide - 2).toFixed(1)}" height="${(tall - 2).toFixed(1)}" rx="5"/>`
+          + (target ? `<rect class="target" x="${(x + 1).toFixed(1)}" y="${(y + 1).toFixed(1)}" width="${(wide - 2).toFixed(1)}" height="${(tall - 2).toFixed(1)}" rx="5"/>` : '')
+          + text(x + wide / 2, y + tall / 2 + 5, Math.round(100 * p), `small${p > .6 ? ' inverse' : ''}${target ? ' strong' : ''}`);
+      });
+    });
+    return {height: top + 191, art};
+  });
+
+  const paintSurprise = figure('surprise', W => {
+    const left = 42, right = W - 14, top = 28, base = 208, x = p => left + p * (right - left), y = loss => base - Math.min(5, loss) * (base - top) / 5;
+    let art = text(0, 14, `Loss, ${V('ℓ')} = −ln ${V('p')}`, 'tick', 'start');
+    for (let loss = 0; loss <= 5; loss++) art += path(`M${left} ${y(loss)}H${right}`, 'grid') + (loss ? text(left - 8, y(loss) + 5, loss, 'tick', 'end') : '');
+    for (const p of [0, .25, .5, .75, 1]) art += text(x(p), base + 18, percent(p), 'tick');
+    art += text((left + right) / 2, base + 36, `Probability of the right token, ${V('p')}`, 'tick');
+    const L = average(), here = chance(examples[chosen]), loss = -Math.log(here);
+    art += path(trace(sample(5, 0, 80, l => [x(Math.exp(-l)), y(l)])), 'curve') + path(`M${left} ${y(L)}H${right}`, 'average')
+      + path(`M${x(here)} ${base}V${y(loss)}`, 'guide');
+    const piles = [];
+    for (const p of examples.map(chance).sort((a, b) => a - b)) {
+      if (piles.length && p - piles.at(-1).at(-1) < .035) piles.at(-1).push(p);
+      else piles.push([p]);
+    }
+    for (const pile of piles) {
+      for (const p of new Set(pile)) art += dot(x(p), y(-Math.log(p)), 6, 'spot');
+      const p = mean(pile), edge = p > .85;
+      if (pile.length > 1) art += text(x(p) + (edge ? 4 : 9), y(-Math.log(p)) - 10, `×${pile.length}`, 'label halo small', edge ? 'end' : 'start');
+    }
+    art += dot(x(here), y(loss), 8, 'pick')
+      + `<rect class="pill" x="0" y="${(y(L) - 11).toFixed(1)}" width="37" height="22" rx="7"/>` + text(18.5, y(L) + 4.5, L.toFixed(2), 'on-pill small');
+    return {height: 245, art};
+  });
+
+  function note() {
+    const example = examples[chosen], key = context(example), p = chance(example), word = `“${words[example.next]}”`;
+    const same = examples.filter(other => context(other) === key), hits = same.filter(other => other.next === example.next).length;
+    const verdict = steps < goal ? '' : hits < same.length
+      ? ` In the text, it comes next ${hits} time${hits > 1 ? 's' : ''} out of ${same.length}, so ${percent(hits / same.length)} is right.` : ' In the text, it always comes next.';
+    return `After “${key}”, the model gives ${word} <strong class="accent">${percent(p)}</strong>, so <span class="nowrap"><i>ℓ</i> = −ln ${num(p, 3)} = ${num(-Math.log(p))}.</span>${verdict}<br>
+      The average over all ten predictions is <span class="nowrap"><i>L</i> = <strong class="accent">${average().toFixed(2)}</strong></span> after ${steps} step${steps === 1 ? '' : 's'}.`;
+  }
+  function show() {
+    const now = examples[chosen];
+    chips.forEach((chip, i) => {
+      const p = chance(examples[i]);
+      chip.setAttribute('aria-pressed', String(i === chosen));
+      chip.lastElementChild.textContent = percent(p);
+      chip.style.setProperty('--p', p.toFixed(3));
+    });
+    [...$('corpus').children].forEach((line, row) => [...line.children].forEach((token, i) =>
+      token.classList.toggle('seen', row === now.row && (all ? i < now.at : i === now.at - 1))));
+    $('textNote').innerHTML = note();
+    $('stepText').disabled = steps >= goal;
+    paintTable();
+    paintSurprise();
+    if (!lines.length && steps % goal === 0) tell();
+  }
+  function reset() {
+    contexts = [...new Set(examples.map(context))];
+    scores = Object.fromEntries(contexts.map(key => [key, words.map(() => 0)]));
+    steps = 0;
+    show();
+  }
+  function step() {
+    const pushes = Object.fromEntries(contexts.map(key => [key, words.map(() => 0)]));
+    for (const example of examples) {
+      const key = context(example);
+      chances(key).forEach((p, j) => pushes[key][j] += (j === example.next) - p);
+    }
+    for (const key of contexts) scores[key] = scores[key].map((z, j) => z + pushes[key][j]);
+    steps++;
+    show();
+  }
+  const run = player('playText', {step, finished: () => steps >= goal, rewind: reset, delay: 110});
+
+  const ended = tokens => tokens.at(-1) === '.' || tokens.length === 8;
+  function tell() {
+    $('written').innerHTML = !lines.length ? `<li class="subtle">${steps ? 'Press <strong>Write a sentence</strong> to see what the model has learned.' : 'Try <strong>Write a sentence</strong> now, and again after training.'}</li>` : lines.map(({after, tokens}) => {
+      const sentence = tokens.join(' '), copied = texts.some(line => line.join(' ') === sentence);
+      return `<li><span class="subtle">After ${after} step${after === 1 ? '' : 's'}</span> <span>${sentence}</span>${ended(tokens) ? ` <span class="subtle">${copied ? 'copied from the text' : 'not in the text'}</span>` : ''}</li>`;
+    }).join('');
+  }
+  function write() {
+    const {tokens} = lines.at(-1), p = chances(read(tokens));
+    let r = Math.random(), j = 0;
+    while (j < words.length - 1 && r >= p[j]) r -= p[j++];
+    tokens.push(words[j]);
+    tell();
+  }
+  const pen = player('writeText', {step: write, finished: () => !lines.length || ended(lines.at(-1).tokens), delay: 200, rewind() {
+    lines = [...lines.slice(-1), {after: steps, tokens: ['the']}];
+  }});
+  function halt() {
+    run.stop();
+    pen.stop();
+    if (lines.length && !ended(lines.at(-1).tokens)) lines.pop();
+    tell();
+  }
+  $('writeText').onclick = () => { halt(); pen.play(); };
+  $('stepText').onclick = () => { halt(); step(); };
+  $('playText').onclick = () => {
+    const running = run.running;
+    halt();
+    if (!running) run.play();
+  };
+  $('resetText').onclick = () => { halt(); reset(); };
+  group('reading', index => {
+    halt();
+    all = index === 1;
+    lines = [];
+    tell();
+    reset();
+  });
+}
+
+/* 05. Demonstrations teach one answer or two. LoRA corrects a large matrix with two thin ones. */
+{
+  const rate = 4, goal = 60, sides = [-11, -9, -7, 3, 6, 9], sets = [[3, 6, 9], sides, [...sides, -2, 0, 1, 2]];
+  const minutes = Array.from({length: 25}, (_, i) => i - 12), time = m => clock(540 + m), late = m => m > 0;
+  let set = 0, demos = sets[0], b = 0, w = 0, steps = 0, left = goal, asked = -2, minuteAt = () => asked;
+
+  const no = m => sigmoid(b + w * m / 10);
+  const answer = m => no(m) > .5 ? 'No' : 'Yes';
+  const wrong = m => (no(m) > .5) !== late(m);
+  const loss = () => mean(demos.map(m => -Math.log(late(m) ? no(m) : 1 - no(m))));
+
+  const paint = figure('yesno', W => {
+    const from = 40, to = W - 6, cell = (to - from) / 25, top = 50, base = 186, strip = 230, x = m => from + (m + 12.5) * cell, y = p => base - p * (base - top);
+    minuteAt = at => clamp(Math.floor((at - from) / cell) - 12, -12, 12);
+    let art = text(0, 14, 'Probability of “No”', 'tick', 'start');
+    for (const p of [0, .5, 1]) art += path(`M${from} ${y(p)}H${to}`, p === .5 ? 'guide' : 'grid') + text(from - 7, y(p) + 5, percent(p), 'tick', 'end');
+    art += path(`M${x(.5)} ${top - 28}V${strip + 24}`, 'deadline') + text(x(.5) - 8, top - 16, '“Yes” is right', 'tick', 'end') + text(x(.5) + 8, top - 16, '“No” is right', 'tick', 'start');
+    for (let m = -12; m <= 12; m += 6) art += text(m === 12 ? to : x(m), base + 20, time(m), 'tick halo', m === 12 ? 'end' : 'middle');
+    art += path(trace(sample(-12.5, 12.5, 100, m => [x(m), y(no(m))])), 'curve');
+    for (const m of new Set(demos)) art += dot(x(m), y(+late(m)), 5.5, 'data demo');
+    art += path(`M${x(asked)} ${top - 8}V${strip}`, 'asked') + dot(x(asked), y(no(asked)), 7.5, 'spot');
+    /* The probability of "No" never falls as time goes on, so the answer changes at most once. */
+    const block = (first, last, look, words, ink) => first > last ? '' : `<rect class="${look}" x="${(x(first - .5) + 1).toFixed(1)}" y="${strip}" width="${((last - first + 1) * cell - 2).toFixed(1)}" height="24" rx="6"/>`
+      + ((last - first + 1) * cell > 38 ? text(x((first + last) / 2), strip + 17, words, ink) : '');
+    if (!steps) art += block(-12, 12, 'track', 'The model’s answers will appear here', 'tick');
+    else {
+      const change = minutes.find(m => answer(m) === 'No') ?? 13;
+      art += block(-12, change - 1, 'says-yes', '“Yes”', 'label') + block(change, 12, 'says-no', '“No”', 'on-pill');
+      for (const m of minutes.filter(wrong)) art += path(`M${(x(m) - 4).toFixed(1)} ${strip + 30}l8 8m0 -8l-8 8`, 'cross');
+    }
+    return {height: strip + 42, art};
+  });
+
+  function note() {
+    if (!steps) return 'The model hasn’t learned anything yet. To every question, it gives “Yes” and “No” 50% each.<br>Press <strong>Play</strong> to train it on the dark dots.';
+    const bad = minutes.filter(wrong).length, L = loss();
+    const score = bad ? `<strong class="accent">${bad} of its 25 answers ${bad === 1 ? 'is' : 'are'} wrong</strong>` : '<strong class="accent">All 25 answers are right</strong>';
+    if (left) return `Step ${steps}. The loss on the ${demos.length} demonstrations is ${num(L, 3)}. ${score}.`;
+    return `${score}, and the loss on the ${demos.length} demonstrations is ${num(L, 3)}. ${set === 0
+      ? 'It fits the examples almost perfectly, but every one of them said “No”.' : set === 1
+      ? 'It has learned that the time matters, but it puts the deadline slightly too early.' : set === 2
+      ? 'Examples close to the deadline are harder to fit, but they show where the answer changes.' : bad
+      ? 'Which example would help it most?' : 'Your examples have done the job.'}`;
+  }
+  function show() {
+    const p = no(asked), says = steps ? answer(asked) : 'Yes or No', sure = Math.max(p, 1 - p);
+    $('askTime').textContent = $('askValue').textContent = time(asked);
+    $('askRange').value = asked;
+    $('askRange').setAttribute('aria-valuetext', time(asked));
+    $('askReply').innerHTML = `<strong>${says}</strong> ${percent(sure)}`;
+    $('addDemo').textContent = `Add ${time(asked)} → “${late(asked) ? 'No' : 'Yes'}”`;
+    $('demoNote').innerHTML = note();
+    paint();
+  }
+  function step() {
+    const slopes = demos.map(m => [no(m) - late(m), (no(m) - late(m)) * m / 10]);
+    b -= rate * mean(slopes.map(([g]) => g));
+    w -= rate * mean(slopes.map(([, g]) => g));
+    steps++;
+    left--;
+    show();
+  }
+  function reset() {
+    b = w = steps = 0;
+    left = goal;
+    show();
+  }
+  const run = player('playDemo', {step, finished: () => !left, rewind: reset, delay: 45});
+  $('playDemo').onclick = () => run.running ? run.stop() : run.play();
+  $('resetDemo').onclick = () => { run.stop(); choose(0, true); set = 0; demos = sets[0]; asked = -2; reset(); };
+  $('addDemo').onclick = () => {
+    run.stop();
+    demos = [...demos, asked];
+    set = -1;
+    choose(-1, true);
+    left = goal;
+    run.play();
+  };
+  const ask = m => { asked = m; show(); };
+  drag('yesno', x => ask(minuteAt(x)));
+  $('askRange').oninput = () => ask($('askRange').valueAsNumber);
+  let ready = false;
+  const choose = group('sets', index => {
+    set = index;
+    demos = sets[index];
+    if (!ready) return reset();
+    run.stop();
+    reset();
+    run.play();
+  });
+  ready = true;
+
+  /* W stays fixed. Every cell of the correction comes from one row of B and one column of A. */
+  const size = 12;
+  let seed = 7, rank = 2, cell = [4, 7], grown = 1, cancel = () => {}, cellAt = () => null;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const grid = (rows, columns, make) => Array.from({length: rows}, () => Array.from({length: columns}, make));
+  const W0 = grid(size, size, () => .12 + .5 * random()), B = grid(size, 4, () => Math.round(10 * random()) / 10), A = grid(4, size, () => Math.round(10 * random()) / 10);
+  const product = (i, j) => sum(B[i].slice(0, rank).map((v, k) => v * A[k][j]));
+
+  const paintLora = figure('lora', W => {
+    const gap = W < 480 ? 20 : 34, c = Math.min(15, (W - 2 * gap - 8) / (3 * size + 4)), side = size * c, thin = rank * c;
+    const top = 22 + 4 * c + 8, x1 = (W - 3 * side - 4 * c - 8 - 2 * gap) / 2, x2 = x1 + side + gap + 4 * c + 8, x3 = x2 + side + gap, [row, column] = cell;
+    cellAt = (px, py) => px > x2 && px < x2 + side && py > top && py < top + side ? [Math.floor((py - top) / c), Math.floor((px - x2) / c)] : null;
+    const block = (x, y, rows, columns, look, shade) => Array.from({length: rows * columns}, (_, n) => {
+      const i = Math.floor(n / columns), j = n % columns;
+      return `<rect class="${look}" x="${(x + j * c + .5).toFixed(1)}" y="${(y + i * c + .5).toFixed(1)}" width="${(c - 1).toFixed(1)}" height="${(c - 1).toFixed(1)}" fill-opacity="${clamp(shade(i, j), 0, 1).toFixed(2)}"/>`;
+    }).join('');
+    const trained = (x, y, rows, columns, shade) => block(x, y, rows, columns, 'cell', () => 1) + block(x, y, rows, columns, 'chance', shade);
+    const ring = (x, y, wide, tall) => `<rect class="target" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${wide.toFixed(1)}" height="${tall.toFixed(1)}" rx="3"/>`;
+    const change = (i, j) => grown * product(i, j) / 1.6;
+    const under = top + side + 20, middle = top + side / 2 + 6;
+    const art = block(x1, top, size, size, 'data', (i, j) => W0[i][j]) + text(x1 + side / 2, under, `${V('W')}, frozen`, 'tick')
+      + text(x1 + side + gap / 2, middle, '+', 'label dark') + trained(x2 - 8 - thin, top, size, rank, (i, j) => grown * B[i][j]) + trained(x2, top - 8 - thin, rank, size, (i, j) => A[i][j])
+      + text(x2 - 8 - thin / 2, under, V('B'), 'tick') + text(x2 + side + 6, top - 8 - thin / 2 + 5, V('A'), 'tick', 'start')
+      + trained(x2, top, size, size, change) + text(x2 + side / 2, under, `${V('BA')}, trained`, 'tick') + text(x2 + side + gap / 2, middle, '=', 'label dark')
+      + block(x3, top, size, size, 'data', (i, j) => W0[i][j]) + block(x3, top, size, size, 'chance', change) + text(x3 + side / 2, under, `${V('W')} + ${V('BA')}`, 'tick')
+      + ring(x2 - 8 - thin, top + row * c, thin, c) + ring(x2 + column * c, top - 8 - thin, c, thin) + ring(x2 + column * c, top + row * c, c, c) + ring(x3 + column * c, top + row * c, c, c);
+    return {height: under + 8, art};
+  });
+  function tell() {
+    const [i, j] = cell, whole = n => n.toLocaleString('en-US'), few = 2 * 4096 * rank;
+    $('rankValue').textContent = rank;
+    $('rankNote').innerHTML = `The outlined cell is <span class="nowrap">${B[i].slice(0, rank).map((v, k) => `${num(v)} × ${num(A[k][j])}`).join(' + ')} = <strong class="accent">${num(product(i, j))}</strong></span>: one row of <i>B</i> times one column of <i>A</i>.<br>
+      Here we train ${2 * size * rank} numbers instead of ${size * size}. If <i>W</i> were 4,096 × 4,096, we’d train ${whole(few)} instead of ${whole(4096 * 4096)}, or <strong class="accent">${num(100 * few / 4096 ** 2)}%</strong>.`;
+    paintLora();
+  }
+  drag('lora', (x, y) => {
+    cell = cellAt(x, y) ?? cell;
+    tell();
+  });
+  $('lora').onkeydown = event => {
+    const move = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]}[event.key];
+    if (!move) return;
+    event.preventDefault();
+    cell = cell.map((v, k) => clamp(v + move[k], 0, size - 1));
+    tell();
+  };
+  function grow() {
+    cancel();
+    cancel = tween(900, t => { grown = t; paintLora(); });
+  }
+  $('rankRange').value = rank;
+  $('rankRange').oninput = () => {
+    rank = $('rankRange').valueAsNumber;
+    tell();
+    grow();
+  };
+  tell();
+
+  group('tuningMode', index => {
+    run.stop();
+    $('tuningTitle').textContent = ['Teach by example', 'Correct a large matrix with two thin ones'][index];
+    $('demoPane').hidden = index === 1;
+    $('loraPane').hidden = index === 0;
+    if (index) grow();
+  });
+}
+
+/* 06. Rewards change how likely each reply is. */
+{
+  const replies = [['We arrive at 09:03. No.', 'correct'], ['We arrive at 09:13. No.', 'wrong sum'], ['We arrive at 09:03. Yes.', 'wrong verdict']];
+  const graders = [[1, 1, 0], [1, 0, 0]], half = 20, most = 40;
+  let grader = 0, one = false, scores = [0, 0, 0], goal = half, tried = -1, history = [], changes = [], shown = [1 / 3, 1 / 3, 1 / 3], cancel = () => {};
+
+  const chances = () => softmax(scores), rewards = () => graders[grader], steps = () => history.length - 1;
+  const expected = (p = chances()) => sum(p.map((v, j) => v * rewards()[j]));
+  const slopes = () => chances().map((p, j) => p * (rewards()[j] - expected()));
+
+  const paintReplies = figure('replies', W => {
+    const narrow = W < 480, tall = narrow ? 60 : 56, end = W - (narrow ? 48 : 60), J = expected(), g = slopes();
+    let art = '';
+    replies.forEach(([words, verdict], j) => {
+      const y = j * tall, p = shown[j], r = rewards()[j], tip = p * end, push = g[j] * (narrow ? 260 : 420);
+      if (one && j === tried) art += `<rect class="tried" x="-6" y="${y}" width="${W + 12}" height="${tall - 4}" rx="8"/>`;
+      art += text(2, y + 18, `${'ABC'[j]}  “${words}”`, j ? '' : 'strong', 'start') + (narrow ? '' : text(214, y + 18, verdict, 'tick', 'start'))
+        + text(W, y + 18, `reward <tspan class="strong${r ? ' won' : ''}">${r}</tspan>`, 'tick', 'end')
+        + `<rect class="track" x="0" y="${y + 27}" width="${end}" height="18" rx="5"/><rect class="chance" x="0" y="${y + 27}" width="${Math.max(2, tip).toFixed(1)}" height="18" rx="5"/>`
+        + text(W, y + 41, percent(p), 'label', 'end');
+      if (!one && Math.abs(push) > 7) art += arrow(tip + Math.sign(push) * 3, y + 36, clamp(tip + push, 3, end - 2), y + 36, push > 0 ? 'move' : 'move against', 7);
+    });
+    return {height: 3 * tall - 6, art};
+  });
+
+  const paintRewards = figure('rewards', W => {
+    const left = 42, right = W - 8, top = 12, base = 122, x = k => left + k * (right - left) / most, y = v => base - v * (base - top);
+    let art = '';
+    for (const v of [0, .5, 1]) art += path(`M${left} ${y(v)}H${right}`, 'grid') + text(left - 7, y(v) + 5, percent(v), 'tick', 'end');
+    for (let k = 0; k <= most; k += 10) art += text(x(k), base + 18, k, 'tick');
+    art += text((left + right) / 2, base + 36, 'Training steps', 'tick');
+    for (const k of changes) art += path(`M${x(k)} ${top}V${base}`, 'guide');
+    const line = (key, look) => path(trace(history.flatMap((point, k) => point.before && key === 'J' ? [[x(k), y(point.before)], [x(k), y(point.J)]] : [[x(k), y(point[key])]])), `curve${look}`) + dot(x(steps()), y(history.at(-1)[key]), 5.5, `spot${look}`);
+    art += line('A', ' second') + line('J', '');
+    return {height: base + 40, art};
+  });
+
+  function note() {
+    const p = chances(), J = expected(p), right = percent(p[0]), k = steps(), last = history.at(-1);
+    if (last.before) return `The new grader pays ${grader ? 'only for the right time and the right verdict' : 'for any reply ending in “No”'}, so the average reward goes from ${num(last.before)} to <strong class="accent">${num(J)}</strong>. The model hasn’t changed yet. Press <strong>Play</strong>.`;
+    if (!k) return grader ? 'Only A earns the reward, so the average is <span class="nowrap"><i>J</i> = 1 ÷ 3 = <strong class="accent">0.33</strong>.</span> A does better than that and is pushed up. The others are pushed down.'
+      : 'A and B both earn the reward, so the average is <span class="nowrap"><i>J</i> = 2 ÷ 3 = <strong class="accent">0.67</strong>.</span> Both do better than that and are pushed up. C is pushed down.';
+    if (k >= goal) return grader ? `The average reward is <strong class="accent">${num(J)}</strong>, and <strong class="blue">${right}</strong> of the answers are fully correct. The two lines have become one, because the reward measures what we care about.`
+      : `The average reward is <strong class="accent">${num(J)}</strong>, ${one ? 'and' : 'but only'} <strong class="blue">${right}</strong> of the answers are fully correct. ${one ? 'That share is down to luck, because the grader can’t tell A from B.' : 'The grader never looked at the time.'} Switch to <strong>Time and verdict</strong>, then press <strong>Play</strong>.`;
+    if (one && tried >= 0) {
+      const {reward, average} = last;
+      return `The model tried ${'ABC'[tried]} and earned ${reward}. The average was ${num(average)}, so ${'ABC'[tried]} becomes ${reward > average ? 'more' : 'less'} likely.${reward > average === (tried === 0) ? '' : ' It’s a step in the wrong direction for A.'}`;
+    }
+    return `Step ${k}: the average reward is <span class="nowrap"><i>J</i> = <strong class="accent">${num(J)}</strong>,</span> and <strong class="blue">${right}</strong> of the answers are fully correct.`;
+  }
+  function show() {
+    $('policyHint').textContent = `Bars show how likely each reply is. ${one ? 'Each step tries one reply and learns from its reward.' : 'Arrows show which way the next step will push it.'}`;
+    $('policyNote').innerHTML = note();
+    $('stepPolicy').disabled = steps() >= most;
+    paintReplies();
+    paintRewards();
+  }
+  function record(more = {}) {
+    const p = chances();
+    history.push({J: expected(p), A: p[0], ...more});
+  }
+  function reset() {
+    cancel();
+    scores = [0, 0, 0];
+    history = [];
+    changes = [];
+    tried = -1;
+    goal = half;
+    shown = chances();
+    record();
+    show();
+  }
+  function step() {
+    cancel();
+    const p = chances(), J = expected(p), r = rewards(), from = p;
+    if (one) {
+      let left = Math.random();
+      tried = left < p[0] ? 0 : left < p[0] + p[1] ? 1 : 2;
+      scores = scores.map((z, k) => z + (r[tried] - J) * ((k === tried) - p[k]));
+      record({reward: r[tried], average: J});
+    } else {
+      scores = scores.map((z, j) => z + p[j] * (r[j] - J));
+      record();
+    }
+    if (steps() > goal) goal = most;
+    const to = chances();
+    shown = from;
+    show();
+    cancel = tween(160, t => {
+      shown = from.map((v, j) => v + (to[j] - v) * t);
+      paintReplies();
+    });
+  }
+  const run = player('playPolicy', {step, finished: () => steps() >= goal, delay: () => one ? 260 : 200, rewind() {
+    if (steps() >= most) reset();
+    else goal = most;
+  }});
+  $('stepPolicy').onclick = () => { run.stop(); step(); };
+  $('playPolicy').onclick = () => run.running ? run.stop() : run.play();
+  $('resetPolicy').onclick = () => { run.stop(); reset(); };
+  let ready = false;
+  group('grader', index => {
+    if (!ready || index === grader) return;
+    run.stop();
+    cancel();
+    shown = chances();
+    const before = expected();
+    grader = index;
+    tried = -1;
+    if (steps()) {
+      const point = {J: expected(), A: chances()[0]};
+      if (changes.at(-1) === steps()) changes.pop();
+      else {
+        point.before = before;
+        changes.push(steps());
+      }
+      history[history.length - 1] = point;
+      show();
+    } else reset();
+  });
+  group('sampling', index => {
+    if (!ready) return;
+    run.stop();
+    one = index === 1;
+    tried = -1;
+    show();
+  });
+  ready = true;
+  reset();
+}
+
+/* 07. A flexible curve learns the trend first, then the accidents. */
+{
+  const near = .4, far = 3.2, waves = 12, rate = .5, end = 20000, top = 20, chapter = $('validation');
+  /* A fixed seed, so that every reader sees the same walks. */
+  let seed = 77;
+  function random() {
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+  const accident = () => 3 * Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+  const walks = count => Array.from({length: count}, (_, i) => {
+    const d = near + (far - near) * (i + .15 + .7 * random()) / count;
+    return [d, 11 * d + 1 + accident()];
+  });
+  const few = walks(8), held = walks(8), extra = walks(16), fresh = walks(1000), sets = [few, [...few, ...extra]];
+
+  /* The curve is a constant plus twelve waves, from slow to fast. */
+  const features = d => Array.from({length: waves + 1}, (_, k) => k ? Math.cos(Math.PI * k * (d - near) / (far - near)) / k : 1);
+  function predict(w, x) {
+    let guess = 0;
+    for (let k = 0; k <= waves; k++) guess += w[k] * x[k];
+    return guess;
+  }
+  function train(set) {
+    const [mine, theirs, others] = [set, held, fresh].map(list => list.map(([d, y]) => [features(d), y]));
+    const w = [mean(set.map(([, y]) => y)), ...Array(waves).fill(0)], stops = [];
+    const loss = list => mean(list.map(([x, y]) => (predict(w, x) - y) ** 2 / 2));
+    for (let k = 0, next = 0; k <= end; k++) {
+      if (k === next || k === end) {
+        stops.push({k, w: [...w], training: loss(mine), validation: loss(theirs), off: Math.sqrt(2 * loss(others))});
+        next = Math.max(k + 1, Math.round(1.16 * k));
+      }
+      const g = w.map(() => 0);
+      for (const [x, y] of mine) {
+        const error = predict(w, x) - y;
+        for (let j = 0; j <= waves; j++) g[j] += error * x[j] / mine.length;
+      }
+      for (let j = 0; j <= waves; j++) w[j] -= rate * g[j];
+    }
+    const low = Math.min(...stops.map(stop => stop.validation));
+    return {stops, best: stops.findIndex(stop => stop.validation === low)};
+  }
+
+  const trained = [];
+  let amount = 0, at = 0, seen = 0, cancel = () => {}, stopAt = () => at;
+  const model = () => trained[amount] ??= train(sets[amount]);
+
+  const paintFit = figure('fit', W => {
+    const left = 30, right = W - 6, ceiling = 24, base = 222, x = d => left + d * (right - left) / 3.5, y = v => base - v * (base - ceiling) / 45;
+    const {w} = model().stops[at];
+    let art = text(0, 13, 'Minutes', 'tick', 'start') + text((left + right) / 2, base + 36, 'Distance, km', 'tick');
+    for (let v = 0; v <= 45; v += 15) art += path(`M${left} ${y(v)}H${right}`, 'grid') + text(left - 7, y(v) + 5, v, 'tick', 'end');
+    for (let d = 0; d <= 3; d++) art += text(x(d), base + 18, d, 'tick');
+    for (const [d, v] of held) art += path(`M${x(d).toFixed(1)} ${y(v).toFixed(1)}V${y(predict(w, features(d))).toFixed(1)}`, 'gap');
+    art += path(trace(sample(near, far, 120, d => [x(d), y(predict(w, features(d)))])), 'curve');
+    for (const [d, v] of held) art += dot(x(d), y(v), 4.8, 'ring');
+    for (const [d, v] of sets[amount]) art += dot(x(d), y(v), 5, 'data demo');
+    return {height: base + 42, art};
+  });
+
+  const paintLosses = figure('losses', W => {
+    const left = 30, right = W - 10, ceiling = 24, base = 222, {stops, best} = model(), now = stops[at];
+    const x = k => left + (right - left) * Math.log(1 + k) / Math.log(1 + end), y = v => base - v * (base - ceiling) / top;
+    stopAt = px => {
+      const gaps = stops.map(stop => Math.abs(x(stop.k) - px));
+      return gaps.indexOf(Math.min(...gaps));
+    };
+    let art = text(0, 13, 'Loss', 'tick', 'start') + text((left + right) / 2, base + 36, 'Training steps', 'tick')
+      + `<clipPath id="lossClip"><rect x="${left}" y="${ceiling}" width="${right - left + 10}" height="${base - ceiling + 4}"/></clipPath>`;
+    for (let v = 0; v <= top; v += 5) art += path(`M${left} ${y(v)}H${right}`, 'grid') + text(left - 7, y(v) + 5, v, 'tick', 'end');
+    for (const k of [0, 10, 100, 1000, 10000]) art += text(x(k), base + 18, k.toLocaleString('en-US'), 'tick');
+    if (seen === stops.length - 1) art += path(`M${x(stops[best].k)} ${ceiling}V${base}`, 'guide') + text(x(stops[best].k), ceiling - 8, 'best', 'tick');
+    const line = (key, look) => path(trace(stops.slice(0, seen + 1).map(stop => [x(stop.k), y(stop[key])])), look);
+    art += path(`M${x(now.k)} ${ceiling}V${base}`, 'asked') + `<g clip-path="url(#lossClip)">${line('validation', 'curve second dashed')}${line('training', 'curve')}</g>`;
+    for (const [key, look] of [['validation', 'spot second'], ['training', 'spot']]) if (now[key] <= top) art += dot(x(now.k), y(now[key]), 6, look);
+    if (now.training > top) art += arrow(x(now.k), ceiling + 30, x(now.k), ceiling + 4, 'back');
+    art += text(right - 8, ceiling + 18, `Validation ${now.validation.toFixed(1)}`, 'label second halo', 'end') + text(right - 8, ceiling + 38, `Training ${now.training.toFixed(1)}`, 'label halo', 'end');
+    return {height: base + 42, art};
+  });
+
+  function note() {
+    const {stops, best} = model(), now = stops[at], low = stops[best], last = stops.at(-1), step = `Step ${now.k.toLocaleString('en-US')}`;
+    if (!at) return 'The curve starts out flat, at the average time of the training walks. Press <strong>Play</strong> to train it.';
+    if (at < best) return `${step}. Both losses are falling. The curve is learning that longer walks take longer.`;
+    if (at === best) return `${step}. The validation loss is at its lowest, <strong class="blue">${low.validation.toFixed(1)}</strong>. On 1,000 new walks, this curve is typically <strong>${low.off.toFixed(1)} minutes</strong> off.`;
+    if (at < stops.length - 1) return `${step}. The training loss keeps falling, but the validation loss has gone from ${low.validation.toFixed(1)} to <strong class="blue">${now.validation.toFixed(1)}</strong>. The curve is bending toward individual walks.`;
+    return amount
+      ? `Even after ${last.k.toLocaleString('en-US')} steps, 24 walks keep the curve close to the trend. On 1,000 new walks, it’s typically <strong>${last.off.toFixed(1)} minutes</strong> off.`
+      : `The curve goes through every training walk, but it has learned their accidents. On 1,000 new walks, it’s typically <strong>${last.off.toFixed(1)} minutes</strong> off. At the best checkpoint, it was ${low.off.toFixed(1)}.`;
+  }
+  function show() {
+    if (!chapter.open) return;
+    const {stops} = model(), k = stops[at].k.toLocaleString('en-US');
+    seen = Math.max(seen, at);
+    $('checkpointValue').textContent = k;
+    $('checkpoint').max = stops.length - 1;
+    $('checkpoint').value = at;
+    $('checkpoint').setAttribute('aria-valuetext', `${k} steps`);
+    $('fitNote').innerHTML = note();
+    paintFit();
+    paintLosses();
+  }
+  function go(stop) {
+    at = stop;
+    show();
+  }
+  function reset() {
+    seen = 0;
+    go(0);
+  }
+  const run = player('playFit', {step: () => go(at + 1), finished: () => at === model().stops.length - 1, rewind: reset, delay: 90});
+  function halt() {
+    run.stop();
+    cancel();
+  }
+  $('playFit').onclick = () => {
+    const running = run.running;
+    halt();
+    if (!running) run.play();
+  };
+  $('resetFit').onclick = () => { halt(); reset(); };
+  $('bestFit').onclick = () => {
+    halt();
+    const {stops, best} = model(), from = at;
+    seen = stops.length - 1;
+    cancel = tween(700, t => go(Math.round(from + (best - from) * t)));
+  };
+  function pick(stop) {
+    halt();
+    go(stop);
+  }
+  $('checkpoint').oninput = () => pick($('checkpoint').valueAsNumber);
+  drag('losses', px => pick(stopAt(px)));
+  chapter.addEventListener('toggle', show);
+  let ready = false;
+  group('amount', index => {
+    amount = index;
+    if (!ready) return;
+    halt();
+    reset();
+    run.play();
+  });
+  ready = true;
+}
+
+/* 08. Five problems. */
+{
+  const quiz = [
+    ['The slope of the loss curve is negative. What does one step of gradient descent do to <i>w</i>?', ['It lowers <i>w</i>', 'It raises <i>w</i>', 'It leaves <i>w</i> alone'], 1, 'We subtract the slope, and subtracting a negative number raises <i>w</i>.', 'descent'],
+    ['A model has a billion parameters. How many backward passes does it take to find all their slopes for one mini-batch?', ['One', 'A thousand', 'A billion'], 0, 'Backpropagation finds every slope in one backward pass. Nudging the parameters one at a time would take a billion forward passes.', 'backprop'],
+    ['We add a worked example to the prompt. What changes?', ['The embedding table', 'The output weights', 'Only the text that the model reads'], 2, 'A prompt changes the input. Fine-tuning changes the parameters.', 'tuning'],
+    ['Two replies say “No”, but one of them gives the wrong arrival time. Both earn the full reward. How can we teach the model to prefer the correct one?', ['Train for longer', 'Check the arrival time too', 'Raise the learning rate'], 1, 'If both replies earn the same reward, the model has no reason to prefer either.', 'reinforcement'],
+    ['Which walks should we use to choose the best checkpoint?', ['The test set', 'The training set', 'The validation set'], 2, 'The training loss keeps falling, and the test set must be kept for the final measurement.', 'validation']
+  ];
+  let at = 0, score = 0;
+  function ask() {
+    const [problem, choices, key, reason, section] = quiz[at];
+    $('progress').textContent = `Problem ${at + 1} of ${quiz.length}`;
+    $('problem').innerHTML = problem;
+    $('feedback').textContent = 'Choose one answer.';
+    $('advance').hidden = false;
+    $('advance').disabled = true;
+    $('advance').textContent = at === quiz.length - 1 ? 'See result' : 'Next problem';
+    $('answers').replaceChildren(...choices.map((choice, i) => {
+      const button = document.createElement('button');
+      button.innerHTML = `<span>${choice}</span>`;
+      button.onclick = () => {
+        for (const other of $('answers').children) other.disabled = true;
+        button.setAttribute('aria-pressed', 'true');
+        button.classList.add('wrong');
+        $('answers').children[key].className = 'right';
+        score += i === key;
+        $('feedback').innerHTML = `${i === key ? 'Correct.' : `Not quite. Best choice: ${choices[key]}.`} ${reason} <a href="#${section}">Revisit the example</a>.`;
+        $('advance').disabled = false;
+      };
+      return button;
+    }));
+  }
+  $('advance').onclick = () => {
+    at++;
+    if (at < quiz.length) ask();
+    else {
+      $('progress').textContent = 'Complete';
+      $('problem').textContent = `${score} of ${quiz.length} correct`;
+      $('answers').replaceChildren();
+      $('feedback').innerHTML = 'One more to think about: in <a href="#reinforcement">section 6</a>, what would the model learn if all three replies earned the same reward? Nothing at all. Every reward would equal the average, so every slope would be zero.';
+      $('advance').hidden = true;
+    }
+    $('problem').focus({preventScroll: true});
+  };
+  $('restart').onclick = () => {
+    at = score = 0;
+    ask();
+  };
+  ask();
+}
 </script>
 </body>
 </html>
