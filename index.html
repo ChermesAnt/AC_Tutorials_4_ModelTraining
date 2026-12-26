@@ -441,7 +441,7 @@ th, td { overflow-wrap: break-word; }
 @container (max-width: 320px) {
   .cycle strong { font-size: 13px; }
 }
-/* Page chrome, the same in all four tutorials. Solid rose means "do this"; an outline or a raised tab means "selected". */
+/* Page chrome, the same in all five tutorials. Solid rose means "do this"; an outline or a raised tab means "selected". */
 html { --edge: color-mix(in srgb, var(--cp-text) 13%, var(--cp-surface)); --track: color-mix(in srgb, var(--cp-text) 7%, transparent); --lift: 0 0 2px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .14); }
 html[data-theme] body { background-image: none; }
 :focus-visible { outline-width: 2px; outline-offset: 2px; }
@@ -498,7 +498,7 @@ summary:hover::after { border-color: var(--cp-accent); }
 .lab output { border-radius: 0 6px 6px 0; }
 footer { margin-top: 8px; }
 
-@media (max-width: 1080px) {
+@media (max-width: 1240px) {
   .series { gap: 18px; }
   .series a:not([aria-current]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -532,10 +532,11 @@ footer { margin-top: 8px; }
       Tutorials on AI
     </a>
     <nav class="series" aria-label="Tutorials">
-      <a href="https://chermesant.github.io/AC_Tutorials_Attention/"><b>1</b> <span>Attention</span></a>
+      <a href="https://chermesant.github.io/AC_Tutorials_1_Attention/"><b>1</b> <span>Attention</span></a>
       <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/"><b>2</b> <span>Encoders and decoders</span></a>
       <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/"><b>3</b> <span>Thinking agents</span></a>
       <a href="#top" aria-current="page"><b>4</b> <span>Model training</span></a>
+      <a href="https://chermesant.github.io/AC_Tutorials_5_Multimodal/"><b>5</b> <span>Multimodal models</span></a>
     </nav>
     <button class="plain" id="expand">Expand all</button>
   </div>
@@ -589,7 +590,7 @@ footer { margin-top: 8px; }
     <p>Nothing, unless we make it learn. Every prediction depends on numbers inside the model, called its <dfn>parameters</dfn> or <dfn>weights</dfn>. Ours has only one, <i>w</i>: its estimate, in minutes, of how long the walk takes. Using <i>w</i> to make a prediction is <dfn>inference</dfn>, and it leaves <i>w</i> exactly as it was. Changing <i>w</i> in response to a mistake is <dfn>training</dfn>.</p>
     <p>Press <strong>Next morning</strong>. The model predicts 18 minutes, we walk, and it takes 23. We compare the two, then update <i>w</i> by moving it halfway toward the real walk, to 20.5. If we left at 08:40 again tomorrow, the model would now expect us at 09:00:30, so it tells us to leave earlier. Press <strong>Play</strong> to watch ten mornings go by. The estimate climbs quickly, then hovers around 23. In most of our diagrams, rose is what the model predicts, blue is what really happened, amber is how wrong it was, and green is what’s right.</p>
     <p>Now choose <strong>Keep <i>w</i> fixed</strong> and walk the same ten mornings. The model is far too optimistic every day, however many walks we take. Experience doesn’t improve a model by itself. Something has to turn each mistake into a change to the parameters.</p>
-    <p>Language models go through the same steps, with many more weights to change, in some cases trillions of them! The matrices <i>E</i>, <i>W</i><sub><i>Q</i></sub>, <i>W</i><sub><i>K</i></sub> and <i>W</i><sub><i>V</i></sub> in <a href="https://chermesant.github.io/AC_Tutorials_Attention/#learned" target="_blank" rel="noopener">Tutorial&nbsp;1</a> were all learned this way, and GPT-3 had 175 billion parameters in total <a class="cite" href="#ref-gpt">(Brown et al., 2020)</a>. In sections&nbsp;1 to&nbsp;3 we’ll work out which way each parameter should move, and how far. In sections&nbsp;4 to&nbsp;6 we’ll teach a model to continue a text, to follow examples and to learn from its own attempts. In section&nbsp;7 we’ll check whether it works on a walk it has never seen.</p>
+    <p>Language models go through the same steps, with many more weights to change, in some cases trillions of them! The matrices <i>E</i>, <i>W</i><sub><i>Q</i></sub>, <i>W</i><sub><i>K</i></sub> and <i>W</i><sub><i>V</i></sub> in <a href="https://chermesant.github.io/AC_Tutorials_1_Attention/#learned" target="_blank" rel="noopener">Tutorial&nbsp;1</a> were all learned this way, and GPT-3 had 175 billion parameters in total <a class="cite" href="#ref-gpt">(Brown et al., 2020)</a>. In sections&nbsp;1 to&nbsp;3 we’ll work out which way each parameter should move, and how far. In sections&nbsp;4 to&nbsp;6 we’ll teach a model to continue a text, to follow examples and to learn from its own attempts. In section&nbsp;7 we’ll check whether it works on a walk it has never seen.</p>
     <p>Our walks didn’t all take the same time. Which single number should <i>w</i> aim for? First we have to decide <a href="#supervised">what makes one estimate better than another</a>.</p>
   </div>
   <div class="lab">
@@ -710,7 +711,7 @@ footer { margin-top: 8px; }
     <div class="formula"><math display="block" aria-label="The probability of token i plus 1, given tokens 0 to i, computed with parameters theta"><msub><mi>P</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>t</mi><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>∣</mo><msub><mi>t</mi><mn>0</mn></msub><mo>,</mo><mo>…</mo><mo>,</mo><msub><mi>t</mi><mi>i</mi></msub><mo stretchy="false">)</mo></math></div>
     <p>where <i>θ</i> (“theta”) stands for all of its parameters together. Now look at the probability <i>p</i> that it gave to the token that really came next. The loss for this token is <span class="nowrap"><i>ℓ</i> = −ln <i>p</i>,</span> where ln is the natural logarithm, and it’s called the <dfn>cross-entropy</dfn>. If <i>p</i> is 50%, the loss is 0.69. If <i>p</i> is 1%, it’s 4.61. It’s zero only when the model was certain and right, and it grows without limit as <i>p</i> gets closer to zero, so being confident and wrong is expensive.</p>
     <p>The tiny model here reads three short sentences. At first it finds all seven tokens equally likely. Press <strong>Write a sentence</strong> and you’ll get nonsense. Then press <strong>Play</strong> to train it, and ask for another. The loss has fallen, and the new sentence reads like the text that the model was trained on.</p>
-    <p>Some predictions stop at 50%. In these sentences, “bank” is followed once by “is” and once by a period. A model that sees only “bank” can’t know which. Choose <strong>Everything so far</strong> and train again. “The river bank” and “the bank” are now different contexts, so both become clear. This access to the rest of the context is what <a href="https://chermesant.github.io/AC_Tutorials_Attention/#learned" target="_blank" rel="noopener">Attention</a> provides. “The river” stays at 50%, and rightly so, because both continuations are in the text.</p>
+    <p>Some predictions stop at 50%. In these sentences, “bank” is followed once by “is” and once by a period. A model that sees only “bank” can’t know which. Choose <strong>Everything so far</strong> and train again. “The river bank” and “the bank” are now different contexts, so both become clear. This access to the rest of the context is what <a href="https://chermesant.github.io/AC_Tutorials_1_Attention/#learned" target="_blank" rel="noopener">Attention</a> provides. “The river” stays at 50%, and rightly so, because both continuations are in the text.</p>
     <p>Our model is only a table, with a separate row for each context, so it knows nothing about a context that it hasn’t seen. A decoder uses the same weights for every context, and what it learns from one sentence helps with others. Backpropagation carries the slopes from the output layer all the way back to the embedding table <i>E</i>, and every parameter gets its update:</p>
     <div class="formula"><math display="block" aria-label="The new theta equals the old theta minus eta times the gradient g"><msub><mi>θ</mi><mtext>new</mtext></msub><mo>=</mo><mi>θ</mi><mo>−</mo><mi>η</mi><mi>g</mi></math></div>
     <p>where the gradient <i>g</i> now holds one slope for each parameter. Computing it on all the text before every step would take far too long, so we use a small batch of text at a time, a <dfn>mini-batch</dfn>. The estimate is rough but cheap, and the method is called <dfn>stochastic gradient descent</dfn>. One pass through all the text is an <dfn>epoch</dfn>. Most language models use a refined optimizer such as Adam, which adapts the step size for each parameter <a class="cite" href="#ref-adam">(Kingma and Ba, 2015)</a>.</p>
@@ -858,7 +859,7 @@ footer { margin-top: 8px; }
       <li><strong><em>A model learns what we show it, gaps included.</em></strong> Three late arrivals taught it to say “No” to everything (<a href="#tuning">section&nbsp;5</a>). A careless grader rewarded a wrong sum (<a href="#reinforcement">section&nbsp;6</a>).</li>
       <li><strong><em>Only new examples tell us what it has learned.</em></strong> A training loss close to zero can mean that it has memorized the accidents along with the trend (<a href="#validation">section&nbsp;7</a>).</li>
     </ul>
-    <p>Looking back over the series, <a href="https://chermesant.github.io/AC_Tutorials_Attention/" target="_blank" rel="noopener">Tutorial&nbsp;1</a> showed how Attention lets tokens share information. <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/" target="_blank" rel="noopener">Tutorial&nbsp;2</a> built encoders and decoders from it, and <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/" target="_blank" rel="noopener">Tutorial&nbsp;3</a> gave the decoder time to think and tools to act with. The weights behind all of them came from the training that we’ve seen here.</p>
+    <p>Looking back over the series, <a href="https://chermesant.github.io/AC_Tutorials_1_Attention/" target="_blank" rel="noopener">Tutorial&nbsp;1</a> showed how Attention lets tokens share information. <a href="https://chermesant.github.io/AC_Tutorials_2_EncodersDecoders/" target="_blank" rel="noopener">Tutorial&nbsp;2</a> built encoders and decoders from it, and <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/" target="_blank" rel="noopener">Tutorial&nbsp;3</a> gave the decoder time to think and tools to act with. The weights behind all of them came from the training that we’ve seen here.</p>
     <p>One last question. Mill Road is flooded this morning. Could training have told the model? No. It can only learn from what has already happened. For this morning’s news, it still needs the <a href="https://chermesant.github.io/AC_Tutorials_3_ThinkingModels/#tools" target="_blank" rel="noopener">live road notice</a> from Tutorial&nbsp;3.</p>
   </div>
   <div class="lab">
